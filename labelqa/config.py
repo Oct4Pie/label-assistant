@@ -1,9 +1,12 @@
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from psycopg.conninfo import make_conninfo
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ModelRate = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class Settings(BaseSettings):
@@ -16,12 +19,29 @@ class Settings(BaseSettings):
     model_url: str = "http://127.0.0.1:11434"
     model: str = "qwen2.5:1.5b"
     model_key: SecretStr | None = None
-    input_usd_per_million: float = 0
-    output_usd_per_million: float = 0
+    input_usd_per_million: ModelRate = 0
+    output_usd_per_million: ModelRate = 0
     strategy: Literal["vector", "hybrid", "rerank"] = "rerank"
     keyword: Literal["postgres", "opensearch"] = "postgres"
     opensearch_url: str = "http://127.0.0.1:59200"
     onnx_dir: Path | None = None
+
+    @model_validator(mode="after")
+    def check_hosted_provider(self) -> Self:
+        if self.provider == "hosted":
+            if not self.model_key or not self.model_key.get_secret_value().strip():
+                raise ValueError("A hosted provider requires LABELQA_MODEL_KEY")
+            endpoint = urlsplit(self.model_url)
+            if (
+                endpoint.scheme != "https"
+                or not endpoint.hostname
+                or endpoint.username is not None
+                or endpoint.password is not None
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ValueError("A hosted provider requires a plain HTTPS endpoint URL")
+        return self
 
     def database_conninfo(self) -> str:
         if self.database_password:

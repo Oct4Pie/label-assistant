@@ -181,7 +181,7 @@ def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
 
     settings = Settings(
         provider="hosted",
-        model_url="http://provider.test/v1/",
+        model_url="https://provider.test/v1/",
         model_key="synthetic-test-key",
         input_usd_per_million=2,
         output_usd_per_million=3,
@@ -202,3 +202,27 @@ def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
     assert first["validation_feedback"] == ""
     assert "failed evidence validation" in retry["validation_feedback"]
     assert retry["evidence"] == first["evidence"]
+
+
+@pytest.mark.parametrize(
+    ("url", "key"),
+    [
+        ("http://provider.test/v1", "placeholder"),
+        ("https://user@provider.test/v1", "placeholder"),
+        ("https://provider.test/v1?param=1", "placeholder"),
+        ("https://provider.test/v1", None),
+    ],
+)
+def test_hosted_settings_require_a_key_and_safe_transport(url, key):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="A hosted provider requires"):
+        Settings(provider="hosted", model_url=url, model_key=key)
+
+
+@pytest.mark.parametrize("rate", [-1, float("nan"), float("inf")])
+def test_metering_rejects_invalid_rates(rate):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="input_usd_per_million"):
+        Settings(input_usd_per_million=rate)
