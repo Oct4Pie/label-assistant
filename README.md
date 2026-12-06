@@ -1,37 +1,33 @@
 # FDA Label Assistant
 
-A research tool for people who need to check what an official FDA drug label says. It answers with verbatim excerpts, links to the exact revision and section, and refuses questions when it can’t find supporting text. For research and education only. This tool does not provide medical advice.
+Ask a question about an FDA drug label and get a verbatim excerpt linked to the exact revision and section. For research and education only.
 
-[![Running FDA Label Assistant showing a metformin boxed-warning excerpt with a clickable citation](docs/media/answer.png)](docs/media/citation.png)
+[openFDA](https://open.fda.gov/apis/drug/label/) makes label text searchable, but drug names alone don't tell you which revision a quote came from. The citation opens the highlighted passage in context, with a link to the label's revision history on [DailyMed](https://dailymed.nlm.nih.gov/dailymed/).
 
-Click the screenshot to see the cited passage highlighted in the label. Both screenshots were captured from the running app with Playwright.
+[![Metformin boxed-warning answer with a citation](docs/media/answer.png)](docs/media/citation.png)
 
-## Run locally
+## Quick start
 
-With Docker and Compose v2.24.4 or newer, run:
+With Docker and Compose v2.24.4 or newer:
 
 ```sh
 ./scripts/demo.sh
 ```
 
-Open the loopback URL it prints. The first build downloads and verifies a small public openFDA sample. The demo selects excerpts offline and needs no API key. Stop it with `./scripts/demo.sh down`.
+Open the loopback URL it prints. The first build checks a sample of public labels against pinned digests. The demo runs without an API key. Stop it with `./scripts/demo.sh down`.
 
-## Run the tests
+With Docker and [uv](https://docs.astral.sh/uv/), run `./scripts/test.sh`. It starts disposable PostgreSQL and OpenSearch containers and runs pytest, the benchmark, and a prompt regression check.
 
-With Docker and [uv](https://docs.astral.sh/uv/) installed, run:
+## Results
 
-```sh
-./scripts/test.sh
-```
+The default setup answered 79 of 96 (82%) answerable benchmark questions written alongside the system. In a separate spot check, its answers were useful for about 4 of 15 (27%) natural pharmacist questions.
 
-CI uses the same command. It starts disposable Postgres and OpenSearch services, runs pytest and the golden benchmark, then verifies that the quality gate rejects a deliberately broken prompt.
+On the benchmark, PostgreSQL keyword search and reranking improved on hashed word vectors alone (79 vs. 72 correct). OpenSearch returned 78 correct and took longer. The default run refused all 72 negative cases and every returned citation matched the source text. [Methods and results](docs/RESULTS.md)
 
-## Architecture and results
+## How it was built
 
-FastAPI and HTMX serve the UI. Postgres stores versioned sections and pgvector embeddings. The service fuses vector and keyword rankings, reranks the passages, and verifies each citation before returning it. OpenSearch and an ONNX reranker are optional. [Design and reproduction commands](docs/DESIGN.md)
+FastAPI and HTMX serve excerpts from versioned labels in PostgreSQL. Retrieval combines exact cosine search over signed hashed bag-of-words vectors with stemmed keyword search. The default selector runs offline, and the app checks each quote against the retrieved passages before returning it. [Design and deployment](docs/DESIGN.md)
 
-On the 168-question benchmark, the default Postgres reranker answered **79 of 96** answerable questions correctly, refused **72 of 72** negative cases, and returned **zero unverifiable citations**. Vector-only answered **72 of 96** correctly. [Measured results](docs/RESULTS.md)
+## License
 
-## How this was built
-
-AI coding agents built the service and evaluation. They checked it against pinned openFDA records, real databases, a running browser UI, a deliberately broken prompt, and a CPU-trained LoRA model restored from MLflow and served through ONNX Runtime. [Brief checklist and review findings](docs/REVIEW_GUIDE.md)
+The project has no declared license. [Vendored HTMX license](labelqa/static/htmx.LICENSE)
