@@ -482,3 +482,10 @@ def test_malformed_keyword_response_is_handled_like_an_index_outage(
         )
         assert response.status_code == 200
         assert response.json()["refused"] and not response.json()["citations"]
+
+
+def test_malformed_label_path_returns_a_source_404(database):
+    with TestClient(create_app(Settings(database_url=database))) as client:
+        response = client.get("/labels/r%00/warnings")
+        assert response.status_code == 404
+        assert "For research and education only" in response.text

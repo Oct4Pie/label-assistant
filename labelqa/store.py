@@ -19,7 +19,7 @@ class Hit:
     body: str
 
 
-def configure_connection(connection: Connection) -> None:
+def configure_connection(connection: Connection[dict[str, Any]]) -> None:
     connection.execute("SET statement_timeout = '10s'")
     connection.commit()
 

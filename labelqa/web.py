@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from labelqa.answer import Answer, FakeProvider, HTTPProvider
 from labelqa.config import Settings
-from labelqa.corpus import read_labels
+from labelqa.corpus import read_labels, valid_identifier
 from labelqa.opensearch import OpenSearch
 from labelqa.search import Search, lexical_rerank
 from labelqa.service import Assistant
@@ -150,6 +150,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/labels/{label_id}/{section}", response_class=HTMLResponse, include_in_schema=False)
     def source(label_id: str, section: str, request: Request, quote: str = "") -> Response:
+        if not valid_identifier(label_id) or not valid_identifier(section):
+            raise HTTPException(status_code=404)
         store: Store = request.app.state.store
         item = store.section(label_id, section)
         if item is None:

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import TypeGuard
 from zipfile import ZipFile, is_zipfile
 
 import ijson
@@ -76,14 +77,18 @@ def strings(value: object) -> Iterator[str]:
         yield from (item for item in value if isinstance(item, str) and "\x00" not in item)
 
 
-def parse_label(record: dict) -> Label | None:
+def valid_identifier(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and IDENTIFIER.fullmatch(value) is not None
+
+
+def parse_label(record: object) -> Label | None:
+    if not isinstance(record, dict):
+        return None
     fda = record.get("openfda")
     if not isinstance(fda, dict):
         return None
     label_id, set_id = record.get("id"), record.get("set_id")
-    if not all(
-        isinstance(value, str) and IDENTIFIER.fullmatch(value) for value in (label_id, set_id)
-    ):
+    if not valid_identifier(label_id) or not valid_identifier(set_id):
         return None
     aliases = {
         normalized
@@ -100,11 +105,9 @@ def parse_label(record: dict) -> Label | None:
         return None
     version = record.get("version")
     effective = record.get("effective_time")
-    if (
-        type(version) not in {int, str}
-        or not isinstance(effective, str)
-        or not re.fullmatch(r"[0-9]{8}", effective)
-    ):
+    if isinstance(version, bool) or not isinstance(version, (int, str)):
+        return None
+    if not isinstance(effective, str) or not re.fullmatch(r"[0-9]{8}", effective):
         return None
     try:
         number = int(version)
