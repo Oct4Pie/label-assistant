@@ -1,0 +1,73 @@
+name: Quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      LABELQA_TEST_DATABASE_URL: postgresql://labels:labels@127.0.0.1:56749/labels
+      LABELQA_TEST_OPENSEARCH_URL: http://127.0.0.1:59200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
+      - name: Start databases
+        run: |
+          docker compose --profile opensearch up -d --wait postgres opensearch
+          curl --fail --silent --retry 25 --retry-all-errors --retry-delay 2 http://127.0.0.1:59200/_cluster/health
+      - run: uv run --locked python -m scripts.bootstrap
+      - run: uv run --locked pytest -q
+      - run: uv run --locked python -m scripts.ingest .local/sample.json --index-opensearch
+      - name: Golden evaluation
+        run: |
+          split=smoke
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            split=all
+          fi
+          uv run --locked python -m scripts.evaluate --split "$split" --keyword both --gate --output .local/ci/eval.json
+      - name: Check that a broken prompt fails evaluation
+        run: uv run --locked python -m scripts.mutation_demo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation
+          include-hidden-files: true
+          path: |
+            .local/ci/
+            .local/eval-mutated.*
+      - if: always()
+        run: docker compose --profile opensearch down
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: terraform-linters/setup-tflint@v4
+      - run: terraform -chdir=infra fmt -check
+      - run: terraform -chdir=infra init -backend=false -lockfile=readonly
+      - run: terraform -chdir=infra validate
+      - run: tflint --chdir=infra
+  model:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --python 3.12 --group ml
+      - name: Train and register local ONNX bundle
+        run: uv run --locked --group ml python -m scripts.train --device cpu
+      - name: Restore from registry and test serving
+        run: |
+          uv run --locked --group ml python -m scripts.registered_model --version 1 --output .local/restored-ranker
+          LABELQA_TEST_ONNX_DIR=.local/restored-ranker uv run --locked --group ml pytest -q tests/test_onnx.py
