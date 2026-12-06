@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from labelqa.corpus import passages, read_labels
+from labelqa.corpus import parse_label, passages, read_labels
 from labelqa.policy import drug_scope
 from labelqa.search import fuse
 from labelqa.store import Hit
@@ -176,3 +176,27 @@ def test_bulk_sample_keeps_pinned_sample_and_checks_custom_cache(tmp_path, monke
     fresh = json.loads(Path(".local/fresh-sample.json").read_text())
     assert fresh["source"]["sha256"] == sample.digest(archive)
     assert fresh["results"] == [record]
+
+
+def test_corpus_parser_handles_malformed_fields_without_misquoting():
+    record = {
+        "id": "r1",
+        "set_id": "set-1",
+        "version": "2",
+        "effective_time": "20261205",
+        "openfda": {"brand_name": "Not an array", "generic_name": [None, "EXAMPLE"]},
+        "warnings": [None, "Exact text µ", "invalid\x00text"],
+        "drug_interactions": "Not an array",
+    }
+    label = parse_label(record)
+    assert label is not None
+    assert label.aliases == ("example",)
+    assert label.sections == {"warnings": "Exact text µ"}
+    for invalid in (
+        {"id": "not/a/path-segment"},
+        {"openfda": None},
+        {"version": 2**31},
+        {"version": True},
+        {"effective_time": "2026125"},
+    ):
+        assert parse_label({**record, **invalid}) is None

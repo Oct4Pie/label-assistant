@@ -9,6 +9,8 @@ from zipfile import ZipFile, is_zipfile
 
 import ijson
 
+IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,200}")
+
 SECTIONS = (
     "indications_and_usage",
     "dosage_and_administration",
@@ -69,32 +71,54 @@ def normalize_name(value: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", value.lower()))
 
 
+def strings(value: object) -> Iterator[str]:
+    if isinstance(value, list):
+        yield from (item for item in value if isinstance(item, str) and "\x00" not in item)
+
+
 def parse_label(record: dict) -> Label | None:
-    fda = record.get("openfda", {})
+    fda = record.get("openfda")
+    if not isinstance(fda, dict):
+        return None
+    label_id, set_id = record.get("id"), record.get("set_id")
+    if not all(
+        isinstance(value, str) and IDENTIFIER.fullmatch(value) for value in (label_id, set_id)
+    ):
+        return None
     aliases = {
-        normalize_name(name)
+        normalized
         for key in ("brand_name", "generic_name", "substance_name")
-        for name in fda.get(key, [])
-        if normalize_name(name)
+        for name in strings(fda.get(key))
+        if (normalized := normalize_name(name))
     }
     sections = {
-        key: "\n\n".join(value.strip() for value in record[key] if value.strip())
+        key: "\n\n".join(value.strip() for value in strings(record.get(key)) if value.strip())
         for key in SECTIONS
-        if record.get(key)
     }
     sections = {key: value for key, value in sections.items() if value}
     if not (aliases and sections):
         return None
+    version = record.get("version")
+    effective = record.get("effective_time")
+    if (
+        type(version) not in {int, str}
+        or not isinstance(effective, str)
+        or not re.fullmatch(r"[0-9]{8}", effective)
+    ):
+        return None
     try:
+        number = int(version)
+        if not 0 < number <= 2_147_483_647:
+            return None
         return Label(
-            record["id"],
-            record["set_id"],
-            int(record["version"]),
-            datetime.strptime(record["effective_time"], "%Y%m%d").date(),
+            label_id,
+            set_id,
+            number,
+            datetime.strptime(effective, "%Y%m%d").date(),
             tuple(sorted(aliases)),
             sections,
         )
-    except (KeyError, ValueError):
+    except ValueError:
         return None
 
 
