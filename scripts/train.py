@@ -58,8 +58,8 @@ def main() -> None:
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--output", type=Path, default=Path(".local/ranker"))
     args = parser.parse_args()
-    if args.epochs < 1:
-        parser.error("epochs must be positive")
+    if args.epochs < 1 or args.threads < 1:
+        parser.error("epochs and threads must be positive")
     root = args.output.resolve().parent
     root.mkdir(parents=True, exist_ok=True)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -79,11 +79,13 @@ def main() -> None:
             raise ValueError(f"Unscoped training fixture: {case['id']}")
         return scope[1]
 
-    tokenizer = AutoTokenizer.from_pretrained(base, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(base, local_files_only=True, trust_remote_code=False)
     model = AutoModelForSequenceClassification.from_pretrained(
         base,
         num_labels=len(sections),
         local_files_only=True,
+        trust_remote_code=False,
+        use_safetensors=True,
         attn_implementation="eager",
     )
     model = get_peft_model(
@@ -164,19 +166,26 @@ def main() -> None:
         tokenizer_files = tokenizer.save_pretrained(args.output)
         (args.output / "sections.json").write_text(json.dumps(sections))
         ranker = OnnxRanker(args.output)
-        parity_inputs = {
-            name: value.numpy()
-            for name, value in zip(
-                ("input_ids", "attention_mask"),
-                inputs,
-                strict=True,
-            )
-        }
-        onnx_logits = ranker.session.run(["logits"], parity_inputs)[0]
-        with torch.inference_mode():
-            torch.testing.assert_close(
-                torch.from_numpy(onnx_logits), Export(merged)(*inputs), atol=1e-4, rtol=1e-4
-            )
+        for test_question in (
+            "renal function warnings",
+            "What contraindications appear in this section of the label?",
+            "interaction " * 120,
+        ):
+            encoded = tokenizer(test_question, return_tensors="pt", truncation=True, max_length=96)
+            served_tokens = ranker.tokenizer.encode(test_question)
+            assert served_tokens.ids == encoded.input_ids[0].tolist()
+            assert served_tokens.attention_mask == encoded.attention_mask[0].tolist()
+            parity_inputs = {
+                name: encoded[name].numpy() for name in ("input_ids", "attention_mask")
+            }
+            onnx_logits = ranker.session.run(["logits"], parity_inputs)[0]
+            with torch.inference_mode():
+                torch.testing.assert_close(
+                    torch.from_numpy(onnx_logits),
+                    Export(merged)(encoded.input_ids, encoded.attention_mask),
+                    atol=1e-4,
+                    rtol=1e-4,
+                )
         correct = 0
         for row in held:
             scores = ranker.predict(question(row))

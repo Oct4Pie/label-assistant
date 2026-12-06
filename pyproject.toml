@@ -26,7 +26,7 @@ dev = [
     "onnx>=1.23.2",
 ]
 ml = [
-    "torch==2.8.0", "transformers==4.53.3", "peft==0.16.0",
+    "torch>=2.10,<3", "transformers>=5.10,<6", "peft>=0.19,<1",
     "mlflow>=3.5,<4", "sqlalchemy>=2,<3", "alembic>=1.14,<2",
     "onnx>=1.18,<2", "onnxruntime>=1.22,<2",
 ]

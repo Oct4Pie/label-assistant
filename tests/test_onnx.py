@@ -3,7 +3,7 @@ import json
 import onnx
 import pytest
 from onnx import TensorProto, helper
-from tokenizers import BertWordPieceTokenizer
+from tokenizers import Tokenizer, models, normalizers, pre_tokenizers, processors
 
 from labelqa.onnx_ranker import OnnxRanker
 from labelqa.store import Hit
@@ -12,11 +12,12 @@ from labelqa.store import Hit
 @pytest.fixture
 def local_bundle(tmp_path):
     # A tokenizer and tiny graph exercise the real CPU runtime without trained weights.
-    vocab = tmp_path / "vocab.txt"
-    vocab.write_text(
-        "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\ncontraindications\ninteractions\n"
-    )
-    BertWordPieceTokenizer(str(vocab)).save(str(tmp_path / "tokenizer.json"))
+    vocab = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "contraindications", "interactions"]
+    tokenizer = Tokenizer(models.WordPiece({token: i for i, token in enumerate(vocab)}))
+    tokenizer.normalizer = normalizers.BertNormalizer()
+    tokenizer.pre_tokenizer = pre_tokenizers.BertPreTokenizer()
+    tokenizer.post_processor = processors.BertProcessing(("[SEP]", 3), ("[CLS]", 2))
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
     sections = ["contraindications", "drug_interactions"]
     (tmp_path / "sections.json").write_text(json.dumps(sections))
     inputs = [
