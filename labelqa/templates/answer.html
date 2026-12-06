@@ -1,3 +1,6 @@
+{% if question_error %}
+<p role="alert">{{ question_error }}</p>
+{% else %}
 <h2>{{ 'No answer' if answer.refused else 'From the label' }}</h2>
 <p class="answer">{{ answer.answer }}</p>
 {% if answer.citations %}
@@ -6,4 +9,5 @@
   <li><a href="/labels/{{ citation.label_id | urlencode }}/{{ citation.section | urlencode }}?quote={{ citation.quote | urlencode }}#quote">{{ citation.section | replace('_', ' ') }}</a></li>
   {% endfor %}
 </ul>
+{% endif %}
 {% endif %}

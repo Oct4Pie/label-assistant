@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -63,7 +65,13 @@ class QuestionBodyLimit:
             if not message.get("more_body"):
                 break
 
+        replayed = False
+
         async def replay() -> Message:
+            nonlocal replayed
+            if replayed:
+                return await receive()
+            replayed = True
             return {"type": "http.request", "body": bytes(body), "more_body": False}
 
         await self.app(scope, replay, send)
@@ -128,10 +136,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/answer", response_class=HTMLResponse, include_in_schema=False)
     def answer_fragment(request: Request, question: Annotated[QuestionText, Form()]) -> Response:
         assistant: Assistant = request.app.state.assistant
+        fragment = request.headers.get("HX-Request") == "true"
         return TEMPLATES.TemplateResponse(
             request,
-            "answer.html",
-            {"answer": assistant.ask(question).answer},
+            "answer.html" if fragment else "index.html",
+            {
+                "answer": assistant.ask(question).answer,
+                "question": question,
+                "provider": settings.provider,
+            },
+            headers={"Vary": "HX-Request"},
         )
 
     @app.get("/labels/{label_id}/{section}", response_class=HTMLResponse, include_in_schema=False)
@@ -157,6 +171,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/metrics", include_in_schema=False)
     def metrics() -> Response:
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_question(request: Request, error: RequestValidationError) -> Response:
+        if request.url.path != "/answer":
+            return await request_validation_exception_handler(request, error)
+        fragment = request.headers.get("HX-Request") == "true"
+        return TEMPLATES.TemplateResponse(
+            request,
+            "answer.html" if fragment else "index.html",
+            {
+                "question_error": "Enter a question between 3 and 480 characters.",
+                "provider": settings.provider,
+            },
+            status_code=200 if fragment else 422,
+            headers={"Vary": "HX-Request"},
+        )
 
     @app.exception_handler(404)
     async def missing(request: Request, error: HTTPException) -> Response:

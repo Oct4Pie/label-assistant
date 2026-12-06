@@ -341,6 +341,22 @@ def test_api_validation_rejects_malformed_inputs_and_honors_trimmed_length(datab
             assert response.json()["refused"]
 
 
+def test_form_returns_a_full_page_without_htmx_and_renders_invalid_input(database):
+    with TestClient(create_app(Settings(database_url=database))) as client:
+        full = client.post("/answer", data={"question": "Unknown drug"})
+        assert full.status_code == 200
+        assert "For research and education only" in full.text
+        assert "<textarea" in full.text and ">Unknown drug</textarea>" in full.text
+        assert "<h2>No answer</h2>" in full.text
+        invalid = client.post("/answer", data={"question": "   "}, headers={"HX-Request": "true"})
+        assert invalid.status_code == 200
+        assert '<p role="alert">Enter a question' in invalid.text
+        assert "<!doctype html>" not in invalid.text
+        invalid_full = client.post("/answer", data={"question": "   "})
+        assert invalid_full.status_code == 422
+        assert '<p role="alert">Enter a question' in invalid_full.text
+
+
 def test_opensearch_route_refuses_without_an_alias_then_recovers(
     database, store, keyword_index, revision
 ):
