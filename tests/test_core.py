@@ -115,3 +115,16 @@ def test_embedding_hash_collisions_can_have_opposite_signs():
 
     # These words hash to the same bucket with opposite independent signs.
     assert embed("token34 token50") == "[" + ",".join(["0"] * 384) + "]"
+
+
+def test_parallel_bootstrap_writes_publish_complete_files(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from scripts.bootstrap import restore
+
+    destination = tmp_path / "sample.json"
+    destination.write_bytes(SAMPLE.read_bytes())
+    with ThreadPoolExecutor(6) as workers:
+        assert list(workers.map(restore, [destination] * 6)) == [12] * 6
+    assert destination.read_bytes() == SAMPLE.read_bytes()
+    assert list(tmp_path.iterdir()) == [destination]

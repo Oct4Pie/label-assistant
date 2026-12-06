@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from labelqa.corpus import records
+from scripts.files import atomic_output
 
 MANIFEST = Path(__file__).resolve().parents[1] / "data" / "manifest.json"
 SAMPLE = Path(".local/sample.json")
@@ -52,10 +53,10 @@ def restore(output: Path, bulk: Path | None = None) -> int:
         with urlopen(f"{OPENFDA}?{params}", timeout=45) as response:
             document = json.load(response)
     verified = verify(document, manifest)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    partial = output.with_suffix(".part")
-    partial.write_text(json.dumps(verified, ensure_ascii=False, indent=2) + "\n")
-    partial.replace(output)
+    with atomic_output(output) as partial:
+        partial.write_text(
+            json.dumps(verified, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     return len(verified["results"])
 
 
