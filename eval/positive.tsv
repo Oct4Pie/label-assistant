@@ -1,0 +1,97 @@
+drug	section	question	evidence
+amoxicillin	indications_and_usage	Which upper respiratory tract infections are in the {drug} indications?	Upper Respiratory Tract Infections
+amoxicillin	contraindications	What serious hypersensitivity reaction is a contraindication for {drug}?	serious hypersensitivity reaction
+amoxicillin	drug_interactions	What does the {drug} interactions section say about oral anticoagulants?	increase the prolongation of prothrombin time
+amoxicillin	drug_interactions	What rash risk does {drug} list with allopurinol co-administration?	allopurinol increases the risk of rash
+amoxicillin	warnings_and_cautions	What occasionally fatal anaphylactic reactions does the {drug} warning describe?	occasionally fatal anaphylactic reactions
+amoxicillin	overdosage	What symptomatic treatment and supportive measures are mentioned under {drug} overdosage?	institute supportive measures
+amoxicillin	how_supplied	What capsule imprint is listed in how {drug} is supplied?	imprinted with “A45”
+amoxicillin	indications_and_usage	What does the {drug} label say about Streptococcus susceptible isolates?	isolates of Streptococcus species
+bupropion	indications_and_usage	Which seasonal affective disorder indication is listed for {drug}?	prevention of seasonal affective disorder
+bupropion	contraindications	What does the {drug} contraindications section say about bulimia or anorexia nervosa?	bulimia or anorexia nervosa
+bupropion	contraindications	Which abrupt discontinuation of alcohol or benzodiazepines is listed for {drug}?	Abrupt discontinuation of alcohol
+bupropion	drug_interactions	Which CYP2B6 inducers including ritonavir and lopinavir are listed for {drug}?	ritonavir, lopinavir
+bupropion	boxed_warning	What suicidal thinking and behavior risk is in the {drug} boxed warning?	Increased risk of suicidal thinking and behavior
+bupropion	warnings_and_cautions	What dose-related seizure risk is in {drug} warnings?	The risk is dose-related
+bupropion	overdosage	What fraction of overdosage cases for {drug} reported seizures?	approximately one third
+bupropion	how_supplied	What is imprinted in black ink on the supplied {drug} tablet?	imprinted with '354'
+clopidogrel	indications_and_usage	What acute coronary syndrome indication is described for {drug}?	Acute coronary syndrome
+clopidogrel	contraindications	What active pathological bleeding is listed as contraindicated for {drug}?	Active pathological bleeding
+clopidogrel	drug_interactions	What does the {drug} interactions section say about CYP2C19 inducers and platelet inhibition?	CYP2C19 inducers: Increases
+clopidogrel	drug_interactions	What do the {drug} drug interactions say about decreased exposure with opioids?	Opioids: Decreased exposure
+clopidogrel	boxed_warning	What diminished antiplatelet effect is in the boxed warning for {drug}?	DIMINISHED ANTIPLATELET EFFECT
+clopidogrel	warnings_and_cautions	What cardiovascular events risk is listed for premature discontinuation of {drug}?	Premature discontinuation increases risk of cardiovascular events
+clopidogrel	overdosage	What bleeding complications may follow a {drug} overdose?	may result in bleeding complications
+clopidogrel	how_supplied	What tablet bottle count and NDC 50090-6568 are listed for {drug}?	90 TABLET in a BOTTLE
+fluoxetine	indications_and_usage	What acute and maintenance treatment of major depressive disorder is listed for {drug}?	Major Depressive Disorder
+fluoxetine	indications_and_usage	What does {drug} list about obsessions and compulsions?	obsessions and compulsions
+fluoxetine	contraindications	What is the contraindication involving serotonin syndrome and MAOIs for {drug}?	Serotonin Syndrome and MAOIs
+fluoxetine	drug_interactions	What kinds of pharmacodynamic or pharmacokinetic drug interactions does {drug} mention?	pharmacodynamic, pharmacokinetic
+fluoxetine	boxed_warning	What does the {drug} boxed warning say about suicidal thoughts and behavior in short-term studies?	increased the risk of suicidal thoughts and behavior
+fluoxetine	warnings_and_cautions	What does the {drug} warning say to monitor for in the context of clinical worsening?	Monitor for clinical worsening
+fluoxetine	overdosage	What delayed seizures and altered mental status are reported with {drug} overdosage?	altered mental status including coma
+fluoxetine	how_supplied	What opaque green capsule appearance is listed for {drug}?	opaque green cap/opaque green body
+gabapentin	indications_and_usage	What postherpetic neuralgia indication does the {drug} label list in adults?	Management of postherpetic neuralgia
+gabapentin	indications_and_usage	What adjunctive therapy for partial onset seizures is indicated for {drug}?	Adjunctive therapy in the treatment of partial onset seizures
+gabapentin	contraindications	Which hypersensitivity to ingredients is a {drug} contraindication?	hypersensitivity to the drug or its ingredients
+gabapentin	drug_interactions	Which respiratory depression and sedation are reported with opioids in the {drug} interactions section?	Respiratory depression and sedation
+gabapentin	drug_interactions	What do the {drug} interactions say about morphine concentrations?	Concentrations increased by morphine
+gabapentin	warnings_and_cautions	What warning for eosinophilia and systemic symptoms is included for {drug}?	Drug Reaction with Eosinophilia and Systemic Symptoms
+gabapentin	overdosage	Which ataxia and labored breathing are mentioned as acute toxicity signs for {drug}?	ataxia, labored breathing
+gabapentin	how_supplied	What white hard gelatin capsule imprint is listed for {drug}?	imprinted “216”
+ibuprofen	contraindications	What known hypersensitivity contraindication is listed for {drug}?	contraindicated in patients with known hypersensitivity
+ibuprofen	contraindications	What does the {drug} label say about asthma and urticaria after taking aspirin?	asthma, urticaria, or allergic-type reactions
+ibuprofen	drug_interactions	What antihypertensive effect does the {drug} label report for ACE-inhibitors with NSAIDs?	diminish the antihypertensive effect
+ibuprofen	boxed_warning	What cardiovascular thrombotic events including stroke appear in the {drug} boxed warning?	myocardial infarction and stroke
+ibuprofen	boxed_warning	What does the {drug} boxed warning say about timing early in treatment?	This risk may occur early in treatment
+ibuprofen	overdosage	What case of apneic and cyanotic presentation appears in {drug} overdosage?	apneic and cyanotic
+ibuprofen	how_supplied	Which film coated tablet is debossed 121 in the {drug} label?	debossed with ‘121’
+ibuprofen	indications_and_usage	What does the {drug} indications section say about potential benefits and risks?	Carefully consider the potential benefits and risks
+lisinopril	indications_and_usage	What adjunct therapy for heart failure is indicated for {drug}?	Adjunct therapy for heart failure
+lisinopril	indications_and_usage	What acute myocardial infarction treatment is in the {drug} indications?	Treatment of Acute Myocardial Infarction
+lisinopril	contraindications	Which neprilysin inhibitor combination is contraindicated for {drug}?	contraindicated in combination with a neprilysin inhibitor
+lisinopril	drug_interactions	What excessive drop in blood pressure is listed with diuretics and {drug}?	Excessive drop in blood pressure
+lisinopril	boxed_warning	What fetal toxicity does the {drug} boxed warning cover?	FETAL TOXICITY
+lisinopril	warnings_and_cautions	What monitoring of renal function is named in the {drug} warnings?	Monitor renal function periodically
+lisinopril	overdosage	What likely manifestation of overdosage is listed for {drug}?	manifestation of overdosage would be hypotension
+lisinopril	how_supplied	What is debossed on the supplied round unscored {drug} tablets?	debossed with “C52”
+metformin	indications_and_usage	What diet and exercise indication to improve glycemic control is listed for {drug}?	adjunct to diet and exercise
+metformin	contraindications	What severe renal impairment contraindication does the {drug} label state?	Severe renal impairment
+metformin	drug_interactions	Which carbonic anhydrase inhibitors are named as a class in {drug} interactions?	Carbonic Anhydrase Inhibitors
+metformin	boxed_warning	What lactic acidosis outcome involving resistant bradyarrhythmias is in the {drug} boxed warning?	resistant bradyarrhythmias
+metformin	warnings_and_cautions	What vitamin B 12 deficiency warning appears in the {drug} label?	may lower vitamin B 12 levels
+metformin	overdosage	What amounts greater than 50 grams are described in {drug} overdosage?	amounts greater than 50 grams
+metformin	how_supplied	What pink film-coated unscored tablet appearance is described for {drug}?	pink, film-coated, round, unscored
+metformin	how_supplied	Which 500 mg or 1000 mg strengths are listed under how {drug} is supplied?	500 mg or 1000 mg
+montelukast	indications_and_usage	What prophylaxis and chronic treatment of asthma are indicated for {drug}?	Prophylaxis and chronic treatment of asthma
+montelukast	indications_and_usage	What exercise-induced bronchoconstriction prevention is listed for {drug}?	Acute prevention of exercise-induced bronchoconstriction
+montelukast	contraindications	Which hypersensitivity to components is contraindicated for {drug}?	hypersensitivity to any of its components
+montelukast	drug_interactions	What does {drug} say about co-administration with theophylline and prednisone?	theophylline, prednisone
+montelukast	boxed_warning	What serious neuropsychiatric events does the {drug} boxed warning mention?	SERIOUS NEUROPSYCHIATRIC EVENTS
+montelukast	warnings_and_cautions	What do {drug} warnings say about treating an acute asthma attack?	Do not prescribe montelukast sodium to treat an acute asthma attack
+montelukast	overdosage	What specific information is available on treatment of {drug} overdosage?	No specific information is available
+montelukast	how_supplied	What beige rounded square tablet is described in how {drug} is supplied?	beige colour, rounded square shaped
+omeprazole	indications_and_usage	What active duodenal ulcer indication is in the {drug} label?	Treatment of active duodenal ulcer
+omeprazole	indications_and_usage	What Helicobacter pylori eradication indication does {drug} list?	Eradication of Helicobacter pylori
+omeprazole	contraindications	What anaphylaxis and substituted benzimidazole contraindication is described for {drug}?	any substituted benzimidazole
+omeprazole	drug_interactions	What do Tables 3 and 4 cover about {drug} interactions with diagnostics?	interaction with diagnostics
+omeprazole	warnings_and_cautions	What gastric malignancy warning applies to symptomatic response with {drug}?	symptomatic response does not preclude
+omeprazole	warnings_and_cautions	What acute tubulointerstitial nephritis appears in the {drug} warnings?	Acute Tubulointerstitial Nephritis
+omeprazole	overdosage	What maximum 2400 mg is mentioned in {drug} overdosage reports?	Doses ranged up to 2400 mg
+omeprazole	how_supplied	What light brown cap and body is listed under how {drug} is supplied?	light brown cap and light brown body
+sertraline	indications_and_usage	Which obsessive-compulsive disorder indication appears for {drug}?	Obsessive-compulsive disorder
+sertraline	indications_and_usage	What posttraumatic stress disorder indication appears in the {drug} label?	Posttraumatic stress disorder
+sertraline	contraindications	What does the {drug} contraindications section say about linezolid and intravenous methylene blue?	linezolid and intravenous methylene blue
+sertraline	drug_interactions	Which CYP2D6 substrates are covered under {drug} interactions?	Reduce dosage of drugs metabolized by CYP2D6
+sertraline	boxed_warning	What suicidal thoughts and behavior does the {drug} boxed warning mention in young adult patients?	pediatric and young adult patients
+sertraline	warnings_and_cautions	What serotonin syndrome risk with other serotonergic agents is in {drug} warnings?	Increased risk when co-administered with other serotonergic agents
+sertraline	overdosage	What delayed cardiovascular toxicity is in the {drug} overdosage section?	Cardiovascular toxicity, which may be delayed
+sertraline	how_supplied	What film coated tablet count is in the {drug} bottle with NDC 50090-7615?	90 TABLET, FILM COATED in a BOTTLE
+warfarin	indications_and_usage	What venous thrombosis and pulmonary embolism indication is listed for {drug}?	Prophylaxis and treatment of venous thrombosis
+warfarin	indications_and_usage	What atrial fibrillation and cardiac valve indication does {drug} list?	thromboembolic complications associated with atrial fibrillation
+warfarin	contraindications	What mechanical heart valves exception in pregnancy appears in {drug} contraindications?	except in pregnant women with mechanical heart valves
+warfarin	drug_interactions	Which CYP2C9 inducers and inhibitors are in the {drug} interactions section?	inhibitors and inducers of CYP2C9
+warfarin	boxed_warning	What major or fatal bleeding risk is in the {drug} boxed warning?	cause major or fatal bleeding
+warfarin	warnings_and_cautions	What tissue necrosis and gangrene does {drug} list in warnings?	Necrosis or gangrene of skin or other tissues
+warfarin	overdosage	What does the {drug} overdosage section say about hematuria and excessive menstrual bleeding?	excessive menstrual bleeding
+warfarin	how_supplied	What tablet has debossing 761 in the {drug} label?	debossing ‘761’
