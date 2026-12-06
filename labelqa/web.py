@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,6 +9,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from psycopg import OperationalError
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -90,14 +93,15 @@ def make_assistant(settings: Settings, store: Store) -> Assistant:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    store = Store(settings.database_conninfo())
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        store = Store(settings.database_conninfo())
         store.open()
         try:
             if settings.bootstrap:
                 store.ingest(read_labels(settings.bootstrap))
+            app.state.store = store
             app.state.assistant = make_assistant(settings, store)
             yield
         finally:
@@ -132,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/labels/{label_id}/{section}", response_class=HTMLResponse, include_in_schema=False)
     def source(label_id: str, section: str, request: Request, quote: str = "") -> Response:
+        store: Store = request.app.state.store
         item = store.section(label_id, section)
         if item is None:
             return TEMPLATES.TemplateResponse(request, "missing.html", status_code=404)
@@ -143,8 +148,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get("/health", include_in_schema=False)
-    def health() -> dict[str, str]:
-        with store.pool.connection() as connection:
+    def health(request: Request) -> dict[str, str]:
+        store: Store = request.app.state.store
+        with store.pool.connection(timeout=1) as connection:
             connection.execute("SELECT 1")
         return {"status": "ok"}
 
@@ -155,6 +161,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(404)
     async def missing(request: Request, error: HTTPException) -> Response:
         return TEMPLATES.TemplateResponse(request, "missing.html", status_code=404)
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(PoolTimeout)
+    async def database_unavailable(request: Request, error: Exception) -> Response:
+        logging.getLogger("uvicorn.error.labelqa").warning(
+            "Database operation failed (%s)", type(error).__name__
+        )
+        return JSONResponse({"detail": "Database temporarily unavailable"}, status_code=503)
 
     return app
 

@@ -19,21 +19,32 @@ class Hit:
     body: str
 
 
+def configure_connection(connection: Connection) -> None:
+    connection.execute("SET statement_timeout = '10s'")
+    connection.commit()
+
+
 class Store:
     def __init__(self, url: str):
         self.pool = ConnectionPool[Connection[dict[str, Any]]](
             url,
             min_size=1,
             max_size=8,
+            timeout=3,
+            configure=configure_connection,
             kwargs={"row_factory": dict_row},
             open=False,
         )
 
     def open(self) -> None:
-        self.pool.open(wait=True)
-        with self.pool.connection() as connection:
-            connection.execute("SELECT pg_advisory_xact_lock(70123)")
-            connection.execute(Path(__file__).with_name("schema.sql").read_text())
+        try:
+            self.pool.open(wait=True)
+            with self.pool.connection() as connection:
+                connection.execute("SELECT pg_advisory_xact_lock(70123)")
+                connection.execute(Path(__file__).with_name("schema.sql").read_text())
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         self.pool.close()

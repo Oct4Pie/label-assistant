@@ -388,3 +388,23 @@ def test_question_endpoints_reject_oversized_streams_before_parsing(database, pa
         )
         assert response.status_code == 413
         assert response.json() == {"detail": "Question request is too large"}
+
+
+def test_database_open_failure_closes_pool(database):
+    broken = Store(make_conninfo(database, options="-csearch_path=pg_catalog"))
+    with pytest.raises(psycopg.Error):
+        broken.open()
+    assert broken.pool.closed
+
+
+def test_lifespan_can_restart_and_reports_database_unavailable(database):
+    app = create_app(Settings(database_url=database))
+    for _ in range(2):
+        with TestClient(app) as client:
+            with app.state.store.pool.connection() as connection:
+                assert connection.execute("SHOW statement_timeout").fetchone() == {
+                    "statement_timeout": "10s"
+                }
+            assert client.get("/health").status_code == 200
+            app.state.store.close()
+            assert client.get("/health").status_code == 503
