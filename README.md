@@ -30,4 +30,4 @@ FastAPI and HTMX serve excerpts from versioned labels in PostgreSQL. Retrieval c
 
 ## License
 
-The project has no declared license. [Vendored HTMX license](labelqa/static/htmx.LICENSE)
+[MIT](LICENSE). [Vendored HTMX license](labelqa/static/htmx.LICENSE)
