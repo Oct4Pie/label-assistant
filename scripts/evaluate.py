@@ -80,6 +80,7 @@ def grade(store: Store, case: Case, answer: Answer) -> tuple[bool, int]:
     correct = (
         not answer.refused
         and bool(answer.citations)
+        and answer.answer == "\n\n".join(citation.quote for citation in answer.citations)
         and all(
             any(
                 citation.label_id == reference.label_id
@@ -191,13 +192,16 @@ def table(runs: dict[str, dict]) -> str:
 
 
 def gate(report: dict[str, dict]) -> list[str]:
-    errors = []
+    primary = "postgres/rerank/fake"
+    errors = [] if primary in report else [f"{primary}: missing primary quality run"]
     for name, row in report.items():
         if row["invalid_citations"]:
             errors.append(f"{name}: {row['invalid_citations']} invalid citations")
         if row["refused_unanswerable"] != row["unanswerable"]:
             errors.append(f"{name}: unanswerable question answered")
-        if name == "postgres/rerank/fake":
+        if name == primary:
+            if not row["answerable"] or not row["unanswerable"]:
+                errors.append(f"{name}: gate requires positive and negative cases")
             floor = 0.75
             if row["correct_answers"] < row["answerable"] * floor:
                 errors.append(f"{name}: correctness below {floor:.0%}")
@@ -221,7 +225,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path(".local/eval.json"))
     parser.add_argument("--gate", action="store_true")
     args = parser.parse_args()
+    if args.gate and (
+        args.provider != "fake"
+        or args.onnx_dir is not None
+        or args.keyword == "opensearch"
+        or args.strategy not in {"rerank", "compare"}
+    ):
+        parser.error("--gate requires the Postgres lexical reranker and fake provider")
     cases = load_cases(args.split)
+    if not cases:
+        parser.error("no golden cases selected")
     if args.limit is not None:
         if args.limit < 1 or args.gate:
             parser.error("limit must be positive and cannot be combined with gate")

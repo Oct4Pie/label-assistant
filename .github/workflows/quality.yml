@@ -25,7 +25,7 @@ jobs:
           name: evaluation
           include-hidden-files: true
           path: |
-            .local/test-results/eval.*
+            .local/test-results/eval*.*
             .local/eval-mutated.*
   infrastructure:
     runs-on: ubuntu-latest

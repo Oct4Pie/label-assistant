@@ -44,5 +44,6 @@ test_env+=("LABELQA_TEST_DATABASE_URL=$database_url" "LABELQA_TEST_OPENSEARCH_UR
 run coverage run --branch --source=labelqa -m pytest -q
 run coverage report
 run python -m scripts.ingest .local/sample.json --index-opensearch
+run python -m scripts.evaluate --split smoke --strategy rerank --gate --output "$test_dir/eval-smoke.json"
 run python -m scripts.evaluate --keyword both --gate --output "$test_dir/eval.json"
 run python -m scripts.mutation_demo

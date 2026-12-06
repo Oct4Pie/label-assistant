@@ -1,5 +1,6 @@
+from labelqa.answer import Answer, Citation
 from labelqa.store import Hit
-from scripts.evaluate import Reference, evidence_hit, gate, recall, summarize
+from scripts.evaluate import Case, Reference, evidence_hit, gate, grade, recall, summarize
 
 
 def test_gate_rejects_negative_case_that_refuses_but_still_cites():
@@ -21,7 +22,8 @@ def test_gate_rejects_negative_case_that_refuses_but_still_cites():
     report = summarize([row])
     assert report["refused_unanswerable"] == 0
     assert gate({"postgres/hybrid/fake": report}) == [
-        "postgres/hybrid/fake: unanswerable question answered"
+        "postgres/rerank/fake: missing primary quality run",
+        "postgres/hybrid/fake: unanswerable question answered",
     ]
 
 
@@ -64,3 +66,29 @@ def test_quality_gate_enforces_thresholds_without_rounding():
         f"{run}: recall@5 below 95%",
         f"{run}: false refusals exceed 10%",
     ]
+
+
+def test_rubric_rejects_unsupported_answer_text_even_with_a_valid_citation():
+    quote = "The label mentions a sentinel warning."
+    citation = Citation(label_id="r1", section="warnings", quote=quote)
+    case = Case(
+        id="example-warning",
+        kind="answerable",
+        split="train",
+        drug="example",
+        question="Which sentinel warning does the example label mention?",
+        references=[Reference(label_id="r1", section="warnings", phrase="sentinel warning")],
+    )
+
+    class Source:
+        def section(self, label_id, name):
+            assert (label_id, name) == ("r1", "warnings")
+            return {"body": quote, "aliases": ["example"]}
+
+    assert grade(Source(), case, Answer(answer=quote, refused=False, citations=[citation])) == (
+        True,
+        0,
+    )
+    assert grade(
+        Source(), case, Answer(answer="Unsupported claim.", refused=False, citations=[citation])
+    ) == (False, 0)
