@@ -2,7 +2,7 @@
 
 ## Hosted demo and paid model
 
-Deployment, hosted inference, and cloud infrastructure cost are **not yet measured**. The checked-in infrastructure was validated locally. No deployed demo link exists. The following commands are for an owner-authorized deployment in an AWS account with an existing ECR repository, VPC, two public subnets, two private DB subnets, and an issued ACM certificate. Use a new, explicitly provided AWS login.
+Deployment, hosted inference, and cloud infrastructure cost are **not yet measured**. The checked-in infrastructure passed `terraform fmt -check`, `terraform init -backend=false -lockfile=readonly`, `terraform validate`, and `tflint` locally. No deployed demo link exists. The following commands are for an owner-authorized deployment in an AWS account with an existing ECR repository, VPC, two public subnets, two private DB subnets, and an issued ACM certificate. Use a new, explicitly provided AWS login.
 
 ```sh
 export AWS_REGION=us-west-2
@@ -44,11 +44,12 @@ The hosted provider receives the prompt and public label excerpts. Use the synth
 
 ## Rented GPU
 
-Rented GPU training time, cost, and performance are **not yet measured**. The CPU run exercises training, export, registry, and inference end to end. On an explicitly approved NVIDIA Linux host with a compatible CUDA 12.8 driver, run:
+Rented GPU training time, cost, and performance are **not yet measured**. The CPU run exercises training, export, registry, and inference end to end. On an explicitly approved NVIDIA Linux host with a driver compatible with CUDA 13.2, run. See the [PyTorch 2.15 release notes](https://pytorch.org/blog/pytorch-2-15-release-blog/).
 
 ```sh
 uv sync --locked --group ml
-uv pip install --reinstall torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+uv pip install --reinstall torch==2.15.0 --torch-backend=cu132
+uv run --no-sync python -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__, torch.version.cuda)'
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 /usr/bin/time -v uv run --no-sync python -m scripts.train --device cuda \
   --output .local/gpu/ranker
@@ -56,7 +57,12 @@ uv run --no-sync python -m scripts.registered_model --database .local/gpu/mlflow
   --version 1 --output .local/gpu/restored
 ```
 
-Record instance startup and stop timestamps, GPU name, the invoice or charged instance interval and rate, CUDA/Torch versions, and the MLflow run output. Keep net training time and billed wall time separate. Evaluate `.local/gpu/restored` on the same held-out split and shut down the rented instance.
+Record instance startup and stop timestamps, GPU name, the invoice or charged instance interval and rate, CUDA/Torch versions, and the MLflow run output. Keep net training time and billed wall time separate. Evaluate the bundle against the database loaded by the [Design reproduction steps](DESIGN.md#reproduce-data-and-evaluation), then shut down the rented instance.
+
+```sh
+uv run --no-sync python -m scripts.evaluate --split held_out --strategy rerank \
+  --onnx-dir .local/gpu/restored --output .local/gpu/held-out.json
+```
 
 ## Owner review, scale and release
 
@@ -73,13 +79,28 @@ uv run --locked python -m scripts.review --report .local/review-run.json --sheet
 For a throughput baseline, use the Go `hey` CLI against the local Docker app. Keep concurrency, warm-up, label count and machine details with the measurements.
 
 ```sh
+./scripts/demo.sh
+# Use the loopback URL printed by the command.
+LABELQA_DEMO_URL=http://127.0.0.1:REPLACE
 mkdir -p .local/bin
 GOBIN="$PWD/.local/bin" go install github.com/rakyll/hey@v0.1.4
 .local/bin/hey -z 30s -c 20 -m POST -T application/json \
   -d '{"question":"What lactic acidosis outcome involving resistant bradyarrhythmias is in the metformin boxed warning?"}' \
-  http://127.0.0.1:8000/api/ask
+  "$LABELQA_DEMO_URL/api/ask"
+./scripts/demo.sh down
 ```
 
-When a PR demonstration is authorized, show a failing run with `minimum_overlap=99` in `labelqa/answer_prompt.txt`, then restore the prompt and show the passing run. The local mutation script already checks both paths without modifying the tracked prompt.
+When a PR demonstration is authorized, create a temporary branch with the prompt mutation and attach the failing CI report. Restore the prompt in the next commit and attach the passing report. The local suite already exercises both paths.
+
+```sh
+git switch -c demo/prompt-quality-gate
+python3 -c 'from pathlib import Path; p = Path("labelqa/answer_prompt.txt"); p.write_text(p.read_text().replace("minimum_overlap=2", "minimum_overlap=99"))'
+git add labelqa/answer_prompt.txt
+git commit -m 'Demonstrate failing answer quality gate'
+./scripts/test.sh
+# After recording the expected failure, restore and verify.
+git revert --no-edit HEAD
+./scripts/test.sh
+```
 
 If openFDA no longer returns one of the pinned revisions, run `uv run --locked python -m scripts.bootstrap --bulk /path/to/the/archived-partition.zip`. For repeatable hosted CI across data updates, give the runner read access to an owner-approved archive of that public bulk file. A versioned DailyMed SPL fallback would also need a reviewed text conversion and corpus parity test.
