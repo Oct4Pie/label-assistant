@@ -13,7 +13,7 @@ def main() -> None:
     parser.add_argument("--index-opensearch", action="store_true")
     args = parser.parse_args()
     settings = Settings()
-    store = Store(settings.database_url)
+    store = Store(settings.database_conninfo())
     store.open()
     try:
         print(f"Imported {store.ingest(read_labels(args.file))} new label revisions")

@@ -8,7 +8,7 @@
     placeholder="What does the metformin label say about lactic acidosis?"></textarea>
   <button type="submit">Search labels</button>
 </form>
-<section id="result" aria-live="polite" aria-label="Answer"></section>
+<section id="result" aria-live="polite" aria-label="Answer">{% if answer %}{% include "answer.html" %}{% endif %}</section>
 <p class="mode">Answer provider: {{ provider }}</p>
 <script src="/static/htmx.min.js" defer></script>
 {% endblock %}

@@ -1,6 +1,5 @@
 """Translate openFDA bulk payloads to immutable sections and contiguous passages."""
 
-import json
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -116,8 +115,3 @@ def passages(text: str, target: int = 880, overlap: int = 140) -> Iterator[str]:
                 break
             next_start -= 1
         start = next_start
-
-
-def source_metadata(path: Path) -> dict:
-    with path.open() as stream:
-        return json.load(stream)["source"]

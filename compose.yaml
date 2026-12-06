@@ -18,6 +18,9 @@ services:
     environment:
       LABELQA_DATABASE_URL: postgresql://labels:labels@postgres:5432/labels
       LABELQA_BOOTSTRAP: /app/data/sample.json
+      LABELQA_KEYWORD: ${LABELQA_KEYWORD:-postgres}
+      LABELQA_OPENSEARCH_URL: http://opensearch:9200
+      LABELQA_STRATEGY: ${LABELQA_STRATEGY:-rerank}
       LABELQA_PROVIDER: ${LABELQA_PROVIDER:-fake}
       LABELQA_MODEL_URL: ${LABELQA_MODEL_URL:-http://host.docker.internal:11434}
       LABELQA_MODEL: ${LABELQA_MODEL:-qwen2.5:1.5b}
@@ -25,6 +28,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   opensearch:
     profiles: ["opensearch"]
     image: opensearchproject/opensearch:2.19.2

@@ -8,11 +8,11 @@ from pydantic import ValidationError
 
 from labelqa.answer import ADVICE_REFUSAL, Answer, Provider, Usage, refuse, validate
 from labelqa.config import Settings
-from labelqa.policy import ADVICE, INJECTION, drug_scope
+from labelqa.policy import ADVICE, INJECTION, drug_scope, evidence_covers_subject
 from labelqa.search import Search, SearchTrace
 from labelqa.store import Store
 
-LOG = logging.getLogger("labelqa.request")
+LOG = logging.getLogger("uvicorn.error.labelqa")
 QUESTIONS = Counter("labelqa_questions", "Question outcomes", ["outcome", "provider"])
 LATENCY = Histogram("labelqa_question_seconds", "Question processing latency")
 STAGE = Histogram("labelqa_retrieval_stage_seconds", "Retrieval stage latency", ["stage"])
@@ -86,11 +86,16 @@ class Assistant:
         hits = [hit for hit in hits if not INJECTION.search(hit.body)]
         if not hits:
             return Outcome(refuse(), trace=trace, reason="no_evidence")
+        if not evidence_covers_subject(
+            query,
+            [hit.section.replace("_", " ") + " " + hit.body for hit in hits],
+        ):
+            return Outcome(refuse(), trace=trace, reason="unsupported_topic")
         usage = Usage()
         start = time.perf_counter()
         for correction in (
             "",
-            "Previous output failed evidence validation. Copy an entire excerpt verbatim or refuse.",
+            "Previous output failed evidence validation. Select a valid excerpt or refuse.",
         ):
             try:
                 proposal = self.provider.propose(query, hits, correction)

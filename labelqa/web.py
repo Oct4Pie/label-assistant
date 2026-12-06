@@ -45,7 +45,7 @@ def make_assistant(settings: Settings, store: Store) -> Assistant:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    store = Store(settings.database_url)
+    store = Store(settings.database_conninfo())
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

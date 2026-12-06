@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument("--export-date", help="Export date for a pinned partition override")
     parser.add_argument("--sha256", help="Require a specific partition checksum")
     parser.add_argument("--drugs", default=DEFAULT_DRUGS)
-    parser.add_argument("--output", type=Path, default=Path("data/sample.json"))
+    parser.add_argument("--output", type=Path, default=Path(".local/sample.json"))
     args = parser.parse_args()
     wanted = set(args.drugs.lower().split(","))
     export_date = args.export_date

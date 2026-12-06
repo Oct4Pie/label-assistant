@@ -13,6 +13,7 @@ dependencies = [
     "prometheus-client>=0.21,<1",
     "ijson>=3.3,<4",
     "python-multipart>=0.0.20,<1",
+    "pystemmer>=3,<4",
 ]
 [dependency-groups]
 dev = [
@@ -36,7 +37,16 @@ select = ["E4", "E7", "E9", "F", "I"]
 check_untyped_defs = true
 warn_unused_ignores = true
 ignore_missing_imports = true
+follow_imports = "silent"
 files = ["labelqa", "scripts"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 markers = ["integration: requires local PostgreSQL or OpenSearch"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,6 +1,9 @@
 import re
 
+from Stemmer import Stemmer
+
 from labelqa.corpus import normalize_name
+from labelqa.embedding import terms
 
 ADVICE = re.compile(
     r"\b(should i|can i|could i|may i|can my|my (?:child|dose|doctor|dog|cat|prescription)|"
@@ -32,13 +35,32 @@ def drug_scope(question: str, aliases: list[str], explicit: str | None) -> tuple
         if not any(f" {alias} " in f" {longer} " for longer in maximal):
             maximal.append(alias)
     drug = normalize_name(explicit) if explicit else (maximal[0] if len(maximal) == 1 else "")
-    if drug not in aliases or any(
-        alias != drug and f" {drug} " not in f" {alias} " and f" {alias} " not in f" {drug} "
-        for alias in maximal
-    ):
+    if drug not in aliases:
         return None
+    chosen = [
+        alias for alias in maximal if f" {drug} " in f" {alias} " or f" {alias} " in f" {drug} "
+    ]
     query = question
-    for alias in {*maximal, drug}:
+    for alias in {*chosen, drug}:
         pattern = r"\b" + r"[\W_]+".join(map(re.escape, alias.split())) + r"\b"
         query = re.sub(pattern, " ", query, flags=re.I)
     return drug, query
+
+
+# Query framing carries the requested action, while source vocabulary carries the subject.
+QUESTION_FRAMING = (
+    "applies appears approach available called cite class context count cover describe detail "
+    "evidence explain find fraction give include involve kind list maximum mention minimum "
+    "name note numbers outcome present provide reported say specify state summary tell type under"
+)
+
+
+def evidence_covers_subject(question: str, sources: list[str]) -> bool:
+    """Require passage-level retrieval to cover the explicit subject before model selection."""
+    stem = Stemmer("english")
+    framing = set(stem.stemWords(terms(QUESTION_FRAMING)))
+    requested = set(stem.stemWords(terms(question))) - framing
+    if not requested:
+        return False
+    supplied = set(stem.stemWords(terms(" ".join(sources))))
+    return requested <= supplied

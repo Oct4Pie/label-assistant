@@ -1,0 +1,112 @@
+{
+  "source": {
+    "url": "https://download.open.fda.gov/drug/label/drug-label-0001-of-0014.json.zip",
+    "sha256": "9845d0f504b44fd45f0b4e9a2afff9e12e7c164e47b44f8bbbb37089ecd92bb0",
+    "export_date": "2026-12-04",
+    "selection": "first eligible record for each listed exact generic name",
+    "requested_generics": [
+      "amlodipine",
+      "amoxicillin",
+      "atorvastatin",
+      "bupropion",
+      "clopidogrel",
+      "fluoxetine",
+      "gabapentin",
+      "ibuprofen",
+      "levothyroxine",
+      "lisinopril",
+      "losartan",
+      "metformin",
+      "montelukast",
+      "omeprazole",
+      "sertraline",
+      "warfarin"
+    ]
+  },
+  "records": [
+    {
+      "id": "bfc8f2fb-35c5-40df-ab87-aa080450a044",
+      "set_id": "2c395111-c9c1-483e-a542-58b935ede689",
+      "version": "2",
+      "drug": "amoxicillin",
+      "sha256": "4ede3d02089c39467547cfc2821d97a02564797e02bb57da1cdcac10fc56d82b"
+    },
+    {
+      "id": "001c902a-af30-40fb-bb22-cc18bd8fc94c",
+      "set_id": "47ceb7e1-b2f7-47f8-8b6a-85eea36606b8",
+      "version": "3",
+      "drug": "bupropion",
+      "sha256": "d1f06149e6c24af1c9405d88c25d38c83c8517b541072841ecbfdbff0f30e626"
+    },
+    {
+      "id": "660c9d3d-970a-4687-a3be-701644335d3b",
+      "set_id": "3aef6fd4-7160-4678-9362-ca76174bfd0e",
+      "version": "4",
+      "drug": "clopidogrel",
+      "sha256": "55ae46c6632a20dd872a5df9e2b675b8460cea9583666d70f5c8d3bb342d9950"
+    },
+    {
+      "id": "502468f8-5b2c-be94-e063-6294a90a8719",
+      "set_id": "d1c768b5-64bb-4036-aa92-797b3a5f92eb",
+      "version": "1",
+      "drug": "fluoxetine",
+      "sha256": "46f3e903b4470e3e893e08db33db7241aa30593d20adc74ebb59cb49a50c6ba3"
+    },
+    {
+      "id": "5c8cc759-a1a8-a115-e063-6294a90a42a8",
+      "set_id": "09736975-2493-4dbc-bbe0-cc56a1fec53f",
+      "version": "16",
+      "drug": "gabapentin",
+      "sha256": "0e2de80f89f12bbc7879616c58350ff66be041a2ec6514b4c4b36b56f9cbf922"
+    },
+    {
+      "id": "601c0ca8-f003-ab9f-e063-6294a90a88d5",
+      "set_id": "ce5b0429-bbe1-47a4-af5e-0159d3cfd2c3",
+      "version": "22",
+      "drug": "ibuprofen",
+      "sha256": "75e92c7dc379d18479aba52fb694e531ddfb20bb7b3467a61151cf4b19292500"
+    },
+    {
+      "id": "471f70ee-df85-0cf8-e063-6294a90ad68f",
+      "set_id": "3a3d4f6c-9f68-44e4-8cf8-32742e3b5021",
+      "version": "4",
+      "drug": "lisinopril",
+      "sha256": "67302b4020ed6385c4f4432c118c5557c5fb0fb702bc79247cd1e3c9571890e6"
+    },
+    {
+      "id": "88a13bb5-a5b6-46be-b935-a4e2e187ea93",
+      "set_id": "7e41818c-60e9-4bcf-9586-7bb8d33d5e89",
+      "version": "11",
+      "drug": "metformin",
+      "sha256": "1d804665da951acf1d96fe7f8080562eaa886c4d48afbd75b278f63a2c4e0fc2"
+    },
+    {
+      "id": "c0c72c6c-cc59-47ba-9dfb-0af985ae7ea6",
+      "set_id": "e0c5b856-3f70-4ca6-9763-a90673bb82fb",
+      "version": "11",
+      "drug": "montelukast",
+      "sha256": "d31d88eaed689f9f71ee512348cfc03eb0acc470888f38a8fb405e77fcc303b2"
+    },
+    {
+      "id": "fe6aa833-89e6-4679-a7b8-6600e92c1bed",
+      "set_id": "5a09ce48-7139-4fc7-9b6e-439459c8e866",
+      "version": "26",
+      "drug": "omeprazole",
+      "sha256": "a47e2781418faf2d340245d07ae78e7a8cc9413d705a9e036726d8b188430507"
+    },
+    {
+      "id": "05d8a2cf-5f5c-4acf-8d75-fdbe34fa43bf",
+      "set_id": "ad69cbfe-5b42-4714-a999-77d474e0849d",
+      "version": "1",
+      "drug": "sertraline",
+      "sha256": "a35ede7bf907e362c5bcc59cb8fa52734489cc25d5a3807691a87ba900d37a68"
+    },
+    {
+      "id": "caa13d7d-5a78-412c-8e5e-e03a51164e96",
+      "set_id": "558b7a0d-5490-4c1b-802e-3ab3f1efe760",
+      "version": "20",
+      "drug": "warfarin",
+      "sha256": "cf82c5ec09538bb153df1c2a65a36a11d4762bb188caceabb6dcec0c0ffc98d5"
+    }
+  ]
+}

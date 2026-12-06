@@ -9,3 +9,6 @@ __pycache__/
 .env
 
 mlruns/
+data/*.zip
+data/sample.json
+*.tfplan
