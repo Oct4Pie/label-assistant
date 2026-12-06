@@ -216,8 +216,9 @@ def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
 def test_hosted_settings_require_a_key_and_safe_transport(url, key):
     from pydantic import ValidationError
 
-    with pytest.raises(ValidationError, match="A hosted provider requires"):
+    with pytest.raises(ValidationError, match="A hosted provider requires") as caught:
         Settings(provider="hosted", model_url=url, model_key=key)
+    assert "placeholder" not in str(caught.value)
 
 
 @pytest.mark.parametrize("rate", [-1, float("nan"), float("inf")])

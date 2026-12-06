@@ -10,9 +10,11 @@ ModelRate = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LABELQA_")
+    model_config = SettingsConfigDict(env_prefix="LABELQA_", hide_input_in_errors=True)
 
-    database_url: str = "postgresql://labels:labels@127.0.0.1:56749/labels"
+    database_url: str = Field(
+        default="postgresql://labels:labels@127.0.0.1:56749/labels", repr=False
+    )
     database_password: SecretStr | None = None
     bootstrap: Path | None = None
     provider: Literal["fake", "ollama", "hosted"] = "fake"
