@@ -1,21 +1,48 @@
-import os
-from pathlib import Path
+import json
 
+import onnx
 import pytest
+from onnx import TensorProto, helper
 
 from labelqa.onnx_ranker import OnnxRanker
 from labelqa.store import Hit
 
 
-def test_registered_onnx_bundle_runs_and_preserves_hits():
-    directory = os.getenv("LABELQA_TEST_ONNX_DIR")
-    if not directory:
-        pytest.skip("Set LABELQA_TEST_ONNX_DIR to a trained or restored ONNX bundle")
-    ranker = OnnxRanker(Path(directory))
-    scores = ranker.predict("contraindications and hypersensitivity")
-    assert sum(scores.values()) == pytest.approx(1.0)
-    hits = [
-        Hit(1, "a", "contraindications", "hypersensitivity"),
-        Hit(2, "a", "drug_interactions", "An example interaction."),
+@pytest.fixture
+def local_bundle(tmp_path):
+    # A tokenizer and tiny graph exercise the real CPU runtime without trained weights.
+    (tmp_path / "config.json").write_text('{"model_type":"bert"}')
+    (tmp_path / "vocab.txt").write_text(
+        "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\ncontraindications\ninteractions\n"
+    )
+    sections = ["contraindications", "drug_interactions"]
+    (tmp_path / "sections.json").write_text(json.dumps(sections))
+    inputs = [
+        helper.make_tensor_value_info(name, TensorProto.INT64, [1, "tokens"])
+        for name in ("input_ids", "attention_mask")
     ]
-    assert set(ranker.rerank("contraindications", hits)) == set(hits)
+    output = helper.make_tensor_value_info("logits", TensorProto.FLOAT, [1, 2])
+    weights = helper.make_tensor("weights", TensorProto.FLOAT, [7, 2], [0] * 10 + [8, -8, -8, 8])
+    graph = helper.make_graph(
+        [
+            helper.make_node("Gather", ["weights", "input_ids"], ["token_logits"]),
+            helper.make_node("ReduceSum", ["token_logits", "axes"], ["logits"], keepdims=0),
+        ],
+        "section_test",
+        inputs,
+        [output],
+        [weights, helper.make_tensor("axes", TensorProto.INT64, [1], [1])],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=9)
+    onnx.checker.check_model(model)
+    onnx.save(model, tmp_path / "ranker.onnx")
+    return tmp_path
+
+
+def test_onnx_promotes_question_section_through_real_runtime(local_bundle):
+    ranker = OnnxRanker(local_bundle)
+    contraindication = Hit(1, "r1", "contraindications", "Example contraindication.")
+    interaction = Hit(2, "r1", "drug_interactions", "Example interaction.")
+    hits = [interaction, contraindication]
+    assert ranker.rerank("contraindications", hits) == [contraindication, interaction]
+    assert ranker.rerank("interactions", hits[::-1]) == [interaction, contraindication]
