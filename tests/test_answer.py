@@ -1,11 +1,14 @@
+import json
 from dataclasses import dataclass, field
 
+import httpx
 import pytest
 
 from labelqa.answer import (
     Answer,
     Citation,
     FakeProvider,
+    HTTPProvider,
     Proposal,
     Usage,
     evidence_answer,
@@ -40,12 +43,12 @@ class Recorder:
         return self.responses.pop(0)
 
 
-def make_assistant(provider, hits=None):
+def make_assistant(provider, hits=None, settings=None):
     def search(query, drug, limit):
         assert drug == "metformin"
         return hits if hits is not None else [LABEL]
 
-    return Assistant(Settings(), StubStore(), Search(search, search), provider)
+    return Assistant(settings or Settings(), StubStore(), Search(search, search), provider)
 
 
 def citation(quote=LABEL.body, section=LABEL.section, label_id=LABEL.label_id):
@@ -116,8 +119,6 @@ def test_refuses_personal_advice_injection_and_off_topic(question):
 
 @pytest.mark.parametrize("excerpt_id,valid", [(0, True), (1, True), (999, False)])
 def test_remote_provider_selection_is_converted_to_exact_evidence(monkeypatch, excerpt_id, valid):
-    from labelqa.answer import HTTPProvider
-
     def select(self, messages):
         assert '"id": 1' in messages[-1]["content"]
         return Proposal(f'{{"excerpt_id": {excerpt_id}}}', Usage(12, 5))
@@ -141,3 +142,63 @@ def test_unsupported_topic_with_generic_overlap_refuses_before_provider():
     result = make_assistant(provider).ask(question)
     assert result.answer.refused
     assert not provider.calls
+
+
+@pytest.mark.parametrize(
+    "bad_envelope",
+    [
+        {"choices": []},
+        {"choices": [{"message": {"content": '{"excerpt_id":1}'}}], "usage": {"prompt_tokens": -1}},
+        {
+            "choices": [{"message": {"content": '{"excerpt_id":1}'}}],
+            "usage": {"prompt_tokens": "1"},
+        },
+        {
+            "choices": [{"message": {"content": '{"excerpt_id":1}'}}],
+            "usage": {"prompt_tokens": True},
+        },
+    ],
+    ids=["no-choices", "negative-token-count", "string-token-count", "boolean-token-count"],
+)
+def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
+    monkeypatch, bad_envelope
+):
+    envelopes = iter(
+        [
+            bad_envelope,
+            {
+                "choices": [{"message": {"content": '{"excerpt_id":1}'}}],
+                "usage": {"prompt_tokens": 13, "completion_tokens": 4},
+            },
+        ]
+    )
+    requests = []
+
+    def respond(request):
+        assert request.url.path == "/v1/chat/completions"
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=next(envelopes))
+
+    settings = Settings(
+        provider="hosted",
+        model_url="http://provider.test/v1/",
+        model_key="synthetic-test-key",
+        input_usd_per_million=2,
+        output_usd_per_million=3,
+    )
+    assistant = make_assistant(HTTPProvider(settings), settings=settings)
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        monkeypatch.setattr(
+            httpx,
+            "post",
+            lambda url, json, headers, **_: client.post(url, json=json, headers=headers),
+        )
+        result = assistant.ask("Metformin warning about lactic acidosis?")
+
+    assert result.answer == evidence_answer([citation()])
+    assert result.usage == Usage(13, 4)
+    assert result.cost_usd == pytest.approx(0.000038)
+    first, retry = [json.loads(body["messages"][-1]["content"]) for body in requests]
+    assert first["validation_feedback"] == ""
+    assert "failed evidence validation" in retry["validation_feedback"]
+    assert retry["evidence"] == first["evidence"]

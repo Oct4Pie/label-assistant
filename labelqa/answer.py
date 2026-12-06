@@ -57,6 +57,11 @@ class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
 
+    def __post_init__(self) -> None:
+        for count in (self.input_tokens, self.output_tokens):
+            if type(count) is not int or count < 0:
+                raise ValueError("Provider token counts must be non-negative integers")
+
     def __add__(self, other: "Usage") -> "Usage":
         return Usage(
             self.input_tokens + other.input_tokens, self.output_tokens + other.output_tokens
@@ -205,9 +210,12 @@ class HTTPProvider:
             .raise_for_status()
             .json()
         )
+        choices = data["choices"]
+        if not choices:
+            raise ValueError("Hosted provider returned no completion choices")
         usage = data.get("usage", {})
         return Proposal(
-            data["choices"][0]["message"]["content"],
+            choices[0]["message"]["content"],
             Usage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)),
         )
 
