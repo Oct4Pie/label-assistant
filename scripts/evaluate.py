@@ -190,7 +190,7 @@ def table(runs: dict[str, dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def gate(report: dict[str, dict], split: str) -> list[str]:
+def gate(report: dict[str, dict]) -> list[str]:
     errors = []
     for name, row in report.items():
         if row["invalid_citations"]:
@@ -198,11 +198,13 @@ def gate(report: dict[str, dict], split: str) -> list[str]:
         if row["refused_unanswerable"] != row["unanswerable"]:
             errors.append(f"{name}: unanswerable question answered")
         if name == "postgres/rerank/fake":
-            floor = {"smoke": 0.60, "all": 0.60, "held_out": 0.60, "train": 0.60}[split]
+            floor = 0.75
             if row["correct_answers"] < row["answerable"] * floor:
                 errors.append(f"{name}: correctness below {floor:.0%}")
-            if row["retrieval"].get("rerank", {}).get("recall_at_5", 0) < 0.75:
-                errors.append(f"{name}: recall@5 below 75%")
+            if row["retrieval"].get("rerank", {}).get("recall_at_5", 0) < 0.95:
+                errors.append(f"{name}: recall@5 below 95%")
+            if row["false_refusals"] > row["answerable"] * 0.10:
+                errors.append(f"{name}: false refusals exceed 10%")
     return errors
 
 
@@ -227,7 +229,7 @@ def main() -> None:
         negative = [case for case in cases if not case.references][: args.limit // 2]
         cases = positive + negative
     settings = Settings(provider=args.provider)
-    store = Store(settings.database_url)
+    store = Store(settings.database_conninfo())
     store.open()
     runs: dict[str, dict] = {}
     details = {}
@@ -274,7 +276,7 @@ def main() -> None:
     markdown = table(runs)
     args.output.with_suffix(".md").write_text(markdown)
     print(markdown)
-    if args.gate and (failures := gate(runs, args.split)):
+    if args.gate and (failures := gate(runs)):
         raise SystemExit("\n".join(failures))
 
 

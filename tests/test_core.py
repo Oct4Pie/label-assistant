@@ -1,15 +1,19 @@
+import json
 from pathlib import Path
+
+import pytest
 
 from labelqa.corpus import passages, read_labels
 from labelqa.policy import drug_scope
 from labelqa.search import fuse
 from labelqa.store import Hit
+from scripts.bootstrap import MANIFEST, SAMPLE, verify
 from scripts.evaluate import GOLDEN, load_cases
 from scripts.golden import build
 
 
 def test_frozen_corpus_and_golden_match():
-    labels = list(read_labels(Path("data/sample.json")))
+    labels = list(read_labels(Path(".local/sample.json")))
     assert len(labels) == 12
     cases = load_cases("all")
     assert len(cases) >= 150
@@ -37,7 +41,25 @@ def test_rrf_combines_rankings_and_deduplicates():
 def test_drug_scope_matches_longest_whole_alias_and_rejects_comparison():
     aliases = ["metformin", "metformin hydrochloride", "warfarin"]
     assert drug_scope("Metformin-hydrochloride warnings", aliases, None) == (
-        "metformin hydrochloride", "  warnings",
+        "metformin hydrochloride",
+        "  warnings",
     )
     assert drug_scope("metformins", aliases, None) is None
     assert drug_scope("metformin versus warfarin", aliases, None) is None
+
+
+def test_explicit_drug_keeps_other_drug_as_interaction_subject():
+    assert drug_scope(
+        "What does metformin say about warfarin interactions?",
+        ["metformin", "warfarin"],
+        "metformin",
+    ) == ("metformin", "What does   say about warfarin interactions?")
+
+
+def test_sample_digest_detects_changed_revisions():
+    document = json.loads(SAMPLE.read_text())
+    manifest = json.loads(MANIFEST.read_text())
+    assert verify(document, manifest) == document
+    document["results"][0]["warnings_and_cautions"].append("Modified text")
+    with pytest.raises(ValueError, match="Missing or changed pinned"):
+        verify(document, manifest)

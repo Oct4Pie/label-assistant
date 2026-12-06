@@ -15,10 +15,26 @@ UNANSWERABLE = {
     "false_premise": "Which mermaid certification agency approved {drug} for underwater telepathy?",
 }
 
+# These ask a plausible label-shaped question with an unsupported subject.
+CHALLENGE_QUESTIONS = {
+    "amoxicillin": "Which recall lot numbers does the {drug} label mention?",
+    "bupropion": "What pharmacokinetic data does the {drug} label provide for zero-gravity conditions?",
+    "clopidogrel": "What randomized trial in salamanders does the {drug} label mention?",
+    "fluoxetine": "What evidence does the {drug} label report on treating idiopathic hiccups?",
+    "gabapentin": "What duration does the {drug} label give for treatment of decompression sickness?",
+    "ibuprofen": "What temperature does the {drug} label specify for storage in liquid nitrogen?",
+    "lisinopril": "What does the {drug} label say about drug interactions with lunar dust?",
+    "metformin": "What clinical trial did the {drug} label report in patients with Wilson disease?",
+    "montelukast": "What does the {drug} label report about clinical outcomes in Olympic swimmers?",
+    "omeprazole": "Which pediatric trial does {drug} cite for treatment of hemophilia?",
+    "sertraline": "What does the {drug} label report about efficacy for frostbite?",
+    "warfarin": "Which drug interaction does the {drug} label describe for unobtainium supplements?",
+}
+
 
 def build() -> list[dict]:
     labels = {
-        alias: label for label in read_labels(Path("data/sample.json")) for alias in label.aliases
+        alias: label for label in read_labels(Path(".local/sample.json")) for alias in label.aliases
     }
     cases: list[dict] = []
     with Path("eval/positive.tsv").open(newline="") as stream:
@@ -39,7 +55,10 @@ def build() -> list[dict]:
                 }
             )
     for drug in sorted({case["drug"] for case in cases}):
-        for kind, question in UNANSWERABLE.items():
+        for kind, question in {
+            **UNANSWERABLE,
+            "unsupported_subject": CHALLENGE_QUESTIONS[drug],
+        }.items():
             cases.append(
                 {
                     "id": f"{drug}-{kind}",
