@@ -1,0 +1,17 @@
+:root { color-scheme: light; font: 17px/1.6 system-ui, sans-serif; color: #132a26; background: #f1f5ef; }
+body { margin: 0; }
+header { background: #133b35; color: white; display: flex; justify-content: space-between; gap: 1rem; padding: .8rem max(1rem, calc((100vw - 52rem)/2)); }
+header a { color: white; }
+main { max-width: 52rem; padding: 1rem; margin: 0 auto; }
+.notice { background: #e1eadc; padding: .7rem 1rem; border-left: .24rem solid #537652; }
+h1 { line-height: 1.12; font-size: clamp(2rem, 6vw, 3.5rem); margin-bottom: .35em; }
+form { display: grid; gap: .55rem; }
+label { font-weight: 650; }
+textarea { font: inherit; padding: .65rem; border: 1px solid #627974; border-radius: .3rem; resize: vertical; }
+button { justify-self: start; font: inherit; background: #135449; color: white; border: 0; border-radius: .3rem; padding: .5rem 1rem; cursor: pointer; }
+button:disabled { opacity: .6; }
+a { color: #0a5a4d; text-underline-offset: .15em; }
+.answer, .source { white-space: pre-wrap; overflow-wrap: anywhere; }
+.source { background: white; padding: 1rem; }
+mark { scroll-margin-top: 1rem; background: #fff2a2; }
+.mode { font-size: .85rem; }

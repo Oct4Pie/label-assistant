@@ -1,0 +1,40 @@
+name: label-assistant
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: labels
+      POSTGRES_PASSWORD: labels
+      POSTGRES_DB: labels
+    ports: ["127.0.0.1:56749:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labels"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build: .
+    environment:
+      LABELQA_DATABASE_URL: postgresql://labels:labels@postgres:5432/labels
+      LABELQA_BOOTSTRAP: /app/data/sample.json
+      LABELQA_PROVIDER: ${LABELQA_PROVIDER:-fake}
+      LABELQA_MODEL_URL: ${LABELQA_MODEL_URL:-http://host.docker.internal:11434}
+      LABELQA_MODEL: ${LABELQA_MODEL:-qwen2.5:1.5b}
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  opensearch:
+    profiles: ["opensearch"]
+    image: opensearchproject/opensearch:2.19.2
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports: ["127.0.0.1:59200:9200"]
+    volumes: ["os:/usr/share/opensearch/data"]
+volumes:
+  pg:
+  os:

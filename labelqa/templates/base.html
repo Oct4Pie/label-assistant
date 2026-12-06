@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}FDA Label Assistant{% endblock %}</title>
+  <link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+  <header><a href="/">FDA Label Assistant</a><a href="/docs">API documentation</a></header>
+  <main>
+    <aside class="notice">For research and education only. This tool does not provide medical advice.</aside>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

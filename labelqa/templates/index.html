@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>What does the label say?</h1>
+<p>Search a sample of official FDA drug labels and open the source for each quotation.</p>
+<form method="post" action="/answer" hx-post="/answer" hx-target="#result" hx-disabled-elt="find button">
+  <label for="question">Question</label>
+  <textarea required minlength="3" maxlength="480" id="question" name="question" rows="3"
+    placeholder="What does the metformin label say about lactic acidosis?"></textarea>
+  <button type="submit">Search labels</button>
+</form>
+<section id="result" aria-live="polite" aria-label="Answer"></section>
+<p class="mode">Answer provider: {{ provider }}</p>
+<script src="/static/htmx.min.js" defer></script>
+{% endblock %}

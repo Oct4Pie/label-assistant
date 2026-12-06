@@ -1,0 +1,118 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from pydantic import BaseModel, ConfigDict, Field
+
+from labelqa.answer import Answer, FakeProvider, HTTPProvider
+from labelqa.config import Settings
+from labelqa.corpus import read_labels
+from labelqa.opensearch import OpenSearch
+from labelqa.search import Search, lexical_rerank
+from labelqa.service import Assistant
+from labelqa.store import Store
+
+DIRECTORY = Path(__file__).parent
+TEMPLATES = Jinja2Templates(directory=DIRECTORY / "templates")
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    question: str = Field(min_length=3, max_length=480)
+    drug: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+def make_assistant(settings: Settings, store: Store) -> Assistant:
+    keyword = (
+        OpenSearch(settings.opensearch_url, store).keyword
+        if settings.keyword == "opensearch"
+        else store.keyword
+    )
+    reranker = lexical_rerank
+    if settings.onnx_dir:
+        from labelqa.onnx_ranker import OnnxRanker
+
+        reranker = OnnxRanker(settings.onnx_dir).rerank
+    provider = FakeProvider() if settings.provider == "fake" else HTTPProvider(settings)
+    return Assistant(settings, store, Search(store.vector, keyword, reranker), provider)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    store = Store(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        store.open()
+        try:
+            if settings.bootstrap:
+                store.ingest(read_labels(settings.bootstrap))
+            app.state.assistant = make_assistant(settings, store)
+            yield
+        finally:
+            store.close()
+
+    app = FastAPI(
+        title="FDA Label Assistant",
+        version="0.1.0",
+        lifespan=lifespan,
+        description="Research and education only. This tool does not provide medical advice.",
+    )
+    app.mount("/static", StaticFiles(directory=DIRECTORY / "static"), name="static")
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def index(request: Request) -> Response:
+        return TEMPLATES.TemplateResponse(request, "index.html", {"provider": settings.provider})
+
+    @app.post("/api/ask", response_model=Answer)
+    def ask(item: Question, request: Request) -> Answer:
+        assistant: Assistant = request.app.state.assistant
+        return assistant.ask(item.question, item.drug).answer
+
+    @app.post("/answer", response_class=HTMLResponse, include_in_schema=False)
+    def answer_fragment(
+        request: Request, question: str = Form(min_length=3, max_length=480)
+    ) -> Response:
+        assistant: Assistant = request.app.state.assistant
+        return TEMPLATES.TemplateResponse(
+            request,
+            "answer.html",
+            {"answer": assistant.ask(question.strip()).answer},
+        )
+
+    @app.get("/labels/{label_id}/{section}", response_class=HTMLResponse, include_in_schema=False)
+    def source(label_id: str, section: str, request: Request, quote: str = "") -> Response:
+        item = store.section(label_id, section)
+        if item is None:
+            return TEMPLATES.TemplateResponse(request, "missing.html", status_code=404)
+        before, match, after = item["body"].partition(quote) if quote else (item["body"], "", "")
+        return TEMPLATES.TemplateResponse(
+            request,
+            "source.html",
+            {"label": item, "before": before, "match": match, "after": after},
+        )
+
+    @app.get("/health", include_in_schema=False)
+    def health() -> dict[str, str]:
+        with store.pool.connection() as connection:
+            connection.execute("SELECT 1")
+        return {"status": "ok"}
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.exception_handler(404)
+    async def missing(request: Request, error: HTTPException) -> Response:
+        return TEMPLATES.TemplateResponse(request, "missing.html", status_code=404)
+
+    return app
+
+
+app = create_app()

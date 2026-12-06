@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ label.name | replace('_', ' ') | title }} · FDA Label Assistant{% endblock %}
+{% block content %}
+<h1>{{ label.name | replace('_', ' ') | title }}</h1>
+<p>{{ label.aliases | join(', ') }} · Version {{ label.version }} · Effective {{ label.effective }}</p>
+<p><a href="https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={{ label.set_id | urlencode }}">DailyMed label history</a></p>
+<div class="source">{{ before }}{% if match %}<mark id="quote">{{ match }}</mark>{% endif %}{{ after }}</div>
+{% endblock %}

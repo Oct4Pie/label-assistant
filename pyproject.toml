@@ -1,0 +1,42 @@
+[project]
+name = "label-assistant"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "pydantic-settings>=2.8,<3",
+    "psycopg[binary,pool]>=3.2,<4",
+    "numpy>=2,<3",
+    "httpx>=0.28,<1",
+    "jinja2>=3.1,<4",
+    "prometheus-client>=0.21,<1",
+    "ijson>=3.3,<4",
+    "python-multipart>=0.0.20,<1",
+]
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+    "mypy>=1.15,<2",
+    "httpx2>=2,<3",
+]
+ml = [
+    "torch==2.8.0", "transformers==4.53.3", "peft==0.16.0",
+    "mlflow>=3.5,<4", "sqlalchemy>=2,<3", "alembic>=1.14,<2",
+    "onnx>=1.18,<2", "onnxruntime>=1.22,<2",
+]
+[project.optional-dependencies]
+onnx = ["onnxruntime>=1.22,<2", "transformers==4.53.3"]
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+[tool.mypy]
+check_untyped_defs = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+files = ["labelqa", "scripts"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+markers = ["integration: requires local PostgreSQL or OpenSearch"]
