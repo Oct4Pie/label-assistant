@@ -1,35 +1,88 @@
 # Design
 
-Readers need to find what an FDA label actually says and trace the answer to the exact section and label revision. This is a research and education tool. It does not recommend treatment or calculate a dose.
+People researching an FDA drug label need evidence they can inspect and quote. The interface answers with label excerpts, links to the exact section and revision, and refuses questions that lack evidence. This is a research and education tool.
 
 ```mermaid
 flowchart LR
   FDA[openFDA bulk partition] --> Parse[Parse and chunk versioned sections]
+  API[openFDA exact-revision lookup] --> Parse
   Parse --> PG[(Postgres and pgvector)]
   PG --> OS[(Optional OpenSearch projection)]
-  UI[Web UI or API] --> Policy[Question policy and drug scope]
+  UI[HTMX UI or REST API] --> Policy[Question policy and drug scope]
   Policy --> Search[Vector and keyword retrieval]
   PG --> Search
   OS --> Search
   Search --> Fuse[Reciprocal rank fusion]
   Fuse --> Rank[Lexical or ONNX reranker]
-  Rank --> Model[Answer provider]
-  Model --> Guard[Exact quote and evidence checks]
+  Rank --> Coverage[Check topic coverage and screen passages]
+  Coverage --> Model[Extractive provider or model evidence selection]
+  Model --> Guard[Verbatim evidence validation]
   Guard --> UI
   Guard --> Metrics[Prometheus and latency logs]
-  Golden[Versioned golden cases] --> Eval[Evaluation runner]
-  Eval --> Search
-  Eval --> Guard
+  Golden[Version-pinned golden cases] --> Eval[Evaluation runner]
+  Eval --> Policy
   Golden --> Train[Drug-disjoint LoRA training]
   Train --> Registry[Local MLflow registry]
   Registry --> Rank
 ```
 
-## Decisions
+## Source and identity
 
-- PostgreSQL owns the label text. A label revision is immutable once imported and each set exposes its latest imported revision to search. Historical revisions remain available for resolving citations. OpenSearch is a rebuildable keyword index and candidates are resolved against current PostgreSQL rows.
-- Index separately by section and chunk. Preserve source whitespace for exact quotation and show section text at an internal, revision-specific evidence URL. The DailyMed set link provides a second route to the publisher.
-- The default vector model uses deterministic feature hashing and can run in CI without downloaded weights. Keyword ranking includes coverage and length normalization with PostgreSQL full-text matching. OpenSearch provides native BM25. Reciprocal rank fusion avoids comparing incompatible raw scores. Measure candidate recall separately from the quality of answers.
-- Return only source excerpts as successful answers. Validate that quotes are complete candidate passages and belong to the cited hit. This makes the evidence check stricter and simplifies review. Optional local generation selects evidence through the same gate. Free-form summaries were rejected because exact quotes alone cannot verify new claims in a paraphrase.
-- Scope queries to one known drug and apply conservative policy for individualized advice. Labels are untrusted data. Prompt-like passages are excluded from the answer stage. This is a narrow safeguard with adversarial fixtures, not a general-purpose prompt-injection classifier.
-- Freeze a small bulk sample and use ID-level expected evidence and human-reviewed source phrases for evaluation. Keep rubrics outside the provider prompt and hold out groups by drug for training. CI exercises the actual HTTP and storage paths with the fake provider. Local hosted-provider and hosted-infrastructure measurements require separate authorization.
+The bulk script streams `results.item` from an openFDA ZIP. It retains one revision per eligible generic for the demo. The manifest records bulk provenance and SHA-256 per canonical JSON record. Bootstrap can stream a saved partition or retrieve exactly those revision IDs from openFDA's keyless query endpoint. It verifies every digest before publishing the local file. A missing revision fails the build and can be restored from the matching bulk archive.
+
+PostgreSQL owns label text. The label set ID identifies the product-label series and the revision ID identifies one SPL document. Effective date and version are stored separately. Per-label transactions make concurrent repeated imports safe. All revision rows are retained and search joins to the greatest imported version for each set. OpenSearch is a rebuildable BM25 projection. Reindex after ingestion to publish a fresh alias. Search resolves returned IDs against current PostgreSQL rows, and older indices remain available for operator cleanup.
+
+Each section is a contiguous span of the openFDA JSON field as published, with multiple field values joined by blank lines. Passages overlap at word boundaries. The answer gate and the citation page both use those source strings, so punctuation and whitespace survive from evidence to display. DailyMed links use the set ID to help readers check the official revision history.
+
+## Retrieval and answer generation
+
+- A signed-hash word vector is the deterministic embedding baseline. pgvector ranks exact cosine distance within the drug scope. Exact search is easy to reproduce and works at the measured scale. A learned embedding and HNSW need a separate recall and latency comparison.
+- PostgreSQL full-text search uses English stemming, a stored tsvector and GIN indexing, with length-normalized `ts_rank_cd`. OpenSearch provides native BM25. Reciprocal rank fusion merges ordered lists without assuming comparable scores. The final lexical reranker weighs query overlap, section cues and fused position. The optional ONNX classifier assigns probabilities to section types and combines them with fused position.
+- The request policy rejects recognizable requests for individualized advice or instructions that attempt to override the service. It scopes an implicit query to one drug. An explicit drug can disambiguate a query about an interaction. Retrieved passages containing recognized instruction phrases are dropped. Before contacting the provider, English stemming checks that the retrieved passages cover the named subject. That check can cause false refusals on synonyms or unsupported phrasing.
+- The deterministic provider ranks excerpts using query overlap. An HTTP provider selects a numbered excerpt. The application constructs the answer and citation from that exact excerpt and validates the structured response. On invalid output it retries once and then refuses. Free-form generation was rejected because finding a source quote does not verify every claim in a paraphrase.
+- Exact quotation verifies provenance. It cannot prove a quote answers the question. The golden rubric measures that separately, and the research-only UI exposes the source context. The topic-coverage and injection checks are conservative heuristics. The tests cover the phrases they are designed to catch.
+
+To use OpenSearch in the Docker web app, first run the data setup in the README, including
+`--index-opensearch`. Then run `LABELQA_KEYWORD=opensearch docker compose --profile opensearch up --build`.
+
+## Evaluation and MLOps
+
+The gold file contains supplementary task data, including exact revision IDs, named sections, required phrases, and negative intent classes. Neither labels from the rubric nor expected answers go into model prompts. The fake CI provider does not open the golden file. The runner computes section recall@1 and @5, exact reference phrase presence in the top five, exact citation validity, phrase-based correctness, negative refusal, false refusal and latency. Optional blinded review compares human judgments to the rubric. Model judgments are unnecessary for the current gate.
+
+LoRA uses a pinned public tiny BERT checkpoint. Training examples contain question text with drug names removed and the expected section class from training drugs only. The held-out drugs never contribute gradients. The run records data hash, split, seed, loss, wall time and held-out accuracy in SQLite-backed MLflow. It verifies PyTorch/ONNX parity, registers the model, and can restore the registered bundle for application serving. Results compare it with lexical ranking and local Ollama. Local Ollama is an answer provider, while the section classifier only reranks evidence.
+
+## Operations and deployment
+
+The FastAPI process logs elapsed time, retrieval timings, model token counts and marginal model charges per request. The metrics endpoint exposes counters and histograms without question or drug labels as dimensions. The fake and Ollama runs incur no metered model charges. Docker service energy and cloud infrastructure costs are separate.
+
+Local Compose uses Postgres and runs OpenSearch only when requested. The validated Terraform configuration targets ARM64 ECS Fargate behind an HTTPS ALB with private RDS, TLS certificate verification to Postgres, and secrets injected by ECS. It uses the database master user for demo bootstrap. Production should create a restricted role after schema initialization. Deployment, load testing and billed runs are documented in [Next steps](NEXT_STEPS.md).
+
+## Data and provider configuration
+
+```sh
+# Extract a fresh manageable sample from the current bulk partition.
+uv run --locked python -m scripts.sample --output .local/fresh-sample.json
+
+# Restore the exact golden corpus from the locally archived bulk file.
+uv run --locked python -m scripts.bootstrap --bulk .local/partition.zip
+
+# Ingest another openFDA JSON or ZIP document.
+uv run --locked python -m scripts.ingest .local/fresh-sample.json --index-opensearch
+```
+
+Keep the evaluation database on the pinned sample. Ingest a fresh sample into a different database and use a separate OpenSearch instance if you want to experiment with broader coverage. The exact partition and checksum are in [the sample manifest](../data/manifest.json).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LABELQA_DATABASE_URL` | local Compose Postgres | PostgreSQL DSN |
+| `LABELQA_DATABASE_PASSWORD` | unset | Optional secret overriding the DSN password |
+| `LABELQA_BOOTSTRAP` | unset outside Compose | JSON or ZIP ingested when the service starts |
+| `LABELQA_STRATEGY` | `rerank` | `vector`, `hybrid`, or `rerank` |
+| `LABELQA_KEYWORD` | `postgres` | `postgres` or `opensearch` |
+| `LABELQA_OPENSEARCH_URL` | `http://127.0.0.1:59200` | Keyword index endpoint |
+| `LABELQA_ONNX_DIR` | unset | Directory containing the exported classifier and tokenizer |
+| `LABELQA_PROVIDER` | `fake` | `fake`, `ollama`, or OpenAI-compatible `hosted` |
+| `LABELQA_MODEL_URL` | Ollama on port 11434 | Model endpoint base URL |
+| `LABELQA_MODEL` | `qwen2.5:1.5b` | Model tag or provider model ID |
+| `LABELQA_MODEL_KEY` | unset | Explicitly supplied hosted-provider credential |
+| `LABELQA_INPUT_USD_PER_MILLION`, `LABELQA_OUTPUT_USD_PER_MILLION` | 0 | User-supplied provider rates |
