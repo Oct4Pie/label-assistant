@@ -63,3 +63,48 @@ def test_sample_digest_detects_changed_revisions():
     document["results"][0]["warnings_and_cautions"].append("Modified text")
     with pytest.raises(ValueError, match="Missing or changed pinned"):
         verify(document, manifest)
+
+
+def test_bootstrap_reads_bulk_zip_and_preserves_published_sample_on_failure(tmp_path, monkeypatch):
+    from zipfile import ZipFile
+
+    import scripts.bootstrap as bootstrap
+
+    pinned = {
+        "id": "r1",
+        "set_id": "set-1",
+        "version": "2",
+        "effective_time": "20261205",
+        "openfda": {"generic_name": ["EXAMPLE hydrochloride"]},
+        "warnings": ["Line A.\nLine B.", "Note µ and &."],
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest = {
+        "source": "test archive",
+        "records": [{"id": "r1", "sha256": bootstrap.fingerprint(pinned)}],
+    }
+    manifest_path.write_text(json.dumps(manifest))
+    monkeypatch.setattr(bootstrap, "MANIFEST", manifest_path)
+    archive = tmp_path / "partition.zip"
+    output = tmp_path / "sample.json"
+
+    def write_archive(record):
+        with ZipFile(archive, "w") as zip_file:
+            zip_file.writestr("nested/README.txt", "ignored")
+            zip_file.writestr(
+                "nested/labels.json", json.dumps({"results": [{"id": "extra"}, record]})
+            )
+
+    write_archive(pinned)
+    assert bootstrap.restore(output, archive) == 1
+    saved = output.read_bytes()
+    (label,) = list(read_labels(output))
+    assert label.aliases == ("example hydrochloride",)
+    assert label.sections == {"warnings": "Line A.\nLine B.\n\nNote µ and &."}
+
+    for bad in ({**pinned, "id": "other"}, {**pinned, "warnings": ["edited"]}):
+        write_archive(bad)
+        with pytest.raises(ValueError, match="Missing or changed pinned.*r1"):
+            bootstrap.restore(output, archive)
+        assert output.read_bytes() == saved
+        assert not output.with_suffix(".part").exists()
