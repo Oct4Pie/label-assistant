@@ -124,10 +124,6 @@ def score(store: Store, case: Case, outcome: Outcome, elapsed: float) -> dict[st
     }
 
 
-def percentile(values: list[float], fraction: float) -> float:
-    return sorted(values)[max(0, math.ceil(len(values) * fraction) - 1)]
-
-
 def summarize(rows: list[dict]) -> dict:
     positives = [row for row in rows if row["kind"] == "answerable"]
     negatives = [row for row in rows if row["kind"] != "answerable"]
@@ -146,6 +142,7 @@ def summarize(rows: list[dict]) -> dict:
         }
         for name, metrics in retrieval.items()
     }
+    latencies = sorted(row["elapsed_ms"] for row in rows)
     return {
         "n": len(rows),
         "answerable": len(positives),
@@ -155,8 +152,8 @@ def summarize(rows: list[dict]) -> dict:
         "false_refusals": sum(row["refused"] for row in positives),
         "citations": sum(row["citations"] for row in rows),
         "invalid_citations": sum(row["invalid"] for row in rows),
-        "latency_ms_p50": statistics.median(row["elapsed_ms"] for row in rows),
-        "latency_ms_p95": percentile([row["elapsed_ms"] for row in rows], 0.95),
+        "latency_ms_p50": statistics.median(latencies),
+        "latency_ms_p95": latencies[math.ceil(len(latencies) * 0.95) - 1],
         "provider_ms_p50_reached": (
             statistics.median(provider_times)
             if (provider_times := [row["provider_ms"] for row in rows if row["provider_ms"]])

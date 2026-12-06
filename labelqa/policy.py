@@ -3,7 +3,7 @@ import re
 from Stemmer import Stemmer
 
 from labelqa.corpus import normalize_name
-from labelqa.embedding import terms
+from labelqa.word_vectors import terms
 
 ADVICE = re.compile(
     r"\b(should i|can i|could i|may i|can my|my (?:child|dose|doctor|dog|cat|prescription)|"
@@ -47,7 +47,7 @@ def drug_scope(question: str, aliases: list[str], explicit: str | None) -> tuple
     return drug, query
 
 
-# Query framing carries the requested action, while source vocabulary carries the subject.
+# Asking to list or describe something adds no label subject.
 QUESTION_FRAMING = (
     "applies appears approach available called cite class context count cover describe detail "
     "evidence explain find fraction give include involve kind list maximum mention minimum "
@@ -56,7 +56,6 @@ QUESTION_FRAMING = (
 
 
 def evidence_covers_subject(question: str, sources: list[str]) -> bool:
-    """Require passage-level retrieval to cover the explicit subject before model selection."""
     stem = Stemmer("english")
     framing = set(stem.stemWords(terms(QUESTION_FRAMING)))
     requested = set(stem.stemWords(terms(question))) - framing

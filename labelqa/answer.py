@@ -1,5 +1,3 @@
-"""Providers propose evidence. The service alone is allowed to publish it."""
-
 import json
 import os
 import re
@@ -11,8 +9,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from labelqa.config import Settings
-from labelqa.embedding import terms
 from labelqa.store import Hit
+from labelqa.word_vectors import terms
 
 REFUSAL = "I couldn't find enough information in the indexed labels to answer that."
 ADVICE_REFUSAL = "I can look up label text, but I can't recommend a dose or treatment for you."
@@ -60,7 +58,7 @@ class Usage:
     def __post_init__(self) -> None:
         for count in (self.input_tokens, self.output_tokens):
             if type(count) is not int or count < 0:
-                raise ValueError("Provider token counts must be non-negative integers")
+                raise ValueError("Invalid provider token count")
 
     def __add__(self, other: "Usage") -> "Usage":
         return Usage(
@@ -79,7 +77,6 @@ class Provider(Protocol):
 
 
 def excerpts(body: str) -> list[str]:
-    # Split at likely sentence boundaries while retaining abbreviations and original whitespace.
     pieces = re.split(r"(?<=[.!?])(?=\s+[A-Z])|\n{2,}", body)
     result = []
     for piece in pieces:
@@ -96,13 +93,11 @@ def excerpts(body: str) -> list[str]:
 
 
 class FakeProvider:
-    """Deterministic extractive provider with an explicit evidence overlap threshold."""
-
     def propose(self, question: str, hits: list[Hit], correction: str = "") -> Proposal:
-        # This value is part of the prompt contract and exercised by the mutation gate.
+        # The mutation test changes this threshold through the prompt file.
         contract = re.search(r"minimum_overlap=(\d+)", PROMPT)
         if contract is None:
-            raise ValueError("The offline prompt contract requires minimum_overlap")
+            raise ValueError("Prompt missing minimum_overlap")
         threshold = int(contract.group(1))
         query_words = set(terms(question))
         best: Citation | None = None
@@ -213,7 +208,7 @@ class HTTPProvider:
         )
         choices = data["choices"]
         if not choices:
-            raise ValueError("Hosted provider returned no completion choices")
+            raise ValueError("No hosted completion choices")
         usage = data.get("usage", {})
         return Proposal(
             choices[0]["message"]["content"],
@@ -233,8 +228,8 @@ def validate(answer: Answer, hits: list[Hit]) -> Answer:
         (citation.label_id, citation.section, citation.quote) for citation in answer.citations
     }
     if unique - allowed or len(unique) != len(answer.citations):
-        raise ValueError("Citations must be distinct verbatim excerpts from the supplied evidence")
+        raise ValueError("Duplicate or unsupported citation")
     canonical = evidence_answer(answer.citations)
     if answer.answer != canonical.answer:
-        raise ValueError("Answer must be composed solely from the cited excerpts")
+        raise ValueError("Answer differs from cited quotes")
     return canonical

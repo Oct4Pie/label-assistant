@@ -38,7 +38,7 @@ def test_rrf_combines_rankings_and_deduplicates():
     assert fuse([[a, b], [c, b]]) == [b, a, c]
 
 
-def test_drug_scope_matches_longest_whole_alias_and_rejects_comparison():
+def test_drug_scope_prefers_longest_alias():
     aliases = ["metformin", "metformin hydrochloride", "warfarin"]
     assert drug_scope("Metformin-hydrochloride warnings", aliases, None) == (
         "metformin hydrochloride",
@@ -48,7 +48,7 @@ def test_drug_scope_matches_longest_whole_alias_and_rejects_comparison():
     assert drug_scope("metformin versus warfarin", aliases, None) is None
 
 
-def test_explicit_drug_keeps_other_drug_as_interaction_subject():
+def test_explicit_scope_keeps_interaction_subject():
     assert drug_scope(
         "What does metformin say about warfarin interactions?",
         ["metformin", "warfarin"],
@@ -65,7 +65,7 @@ def test_sample_digest_detects_changed_revisions():
         verify(document, manifest)
 
 
-def test_bootstrap_reads_bulk_zip_and_preserves_published_sample_on_failure(tmp_path, monkeypatch):
+def test_bulk_restore_keeps_sample_on_failure(tmp_path, monkeypatch):
     from zipfile import ZipFile
 
     import scripts.bootstrap as bootstrap
@@ -110,14 +110,14 @@ def test_bootstrap_reads_bulk_zip_and_preserves_published_sample_on_failure(tmp_
         assert not output.with_suffix(".part").exists()
 
 
-def test_embedding_hash_collisions_can_have_opposite_signs():
-    from labelqa.embedding import embed
+def test_hash_collisions_can_have_opposite_signs():
+    from labelqa.word_vectors import hash_words
 
     # These words hash to the same bucket with opposite independent signs.
-    assert embed("token34 token50") == "[" + ",".join(["0"] * 384) + "]"
+    assert hash_words("token34 token50") == "[" + ",".join(["0"] * 384) + "]"
 
 
-def test_parallel_bootstrap_writes_publish_complete_files(tmp_path):
+def test_concurrent_restore_is_atomic(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
     from scripts.bootstrap import restore
@@ -130,7 +130,7 @@ def test_parallel_bootstrap_writes_publish_complete_files(tmp_path):
     assert list(tmp_path.iterdir()) == [destination]
 
 
-def test_bulk_sample_keeps_pinned_sample_and_checks_custom_cache(tmp_path, monkeypatch):
+def test_sampler_checks_cache_digest(tmp_path, monkeypatch):
     import sys
     from zipfile import ZipFile
 
@@ -178,7 +178,7 @@ def test_bulk_sample_keeps_pinned_sample_and_checks_custom_cache(tmp_path, monke
     assert fresh["results"] == [record]
 
 
-def test_corpus_parser_handles_malformed_fields_without_misquoting():
+def test_parser_skips_malformed_fields():
     record = {
         "id": "r1",
         "set_id": "set-1",

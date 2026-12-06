@@ -3,7 +3,7 @@ from labelqa.store import Hit
 from scripts.evaluate import Case, Reference, evidence_hit, gate, grade, recall, summarize
 
 
-def test_gate_rejects_negative_case_that_refuses_but_still_cites():
+def test_gate_rejects_refusal_with_citations():
     row = {
         "kind": "unsupported",
         "correct": False,
@@ -27,7 +27,7 @@ def test_gate_rejects_negative_case_that_refuses_but_still_cites():
     ]
 
 
-def test_recall_and_phrase_evidence_distinguish_revision_section_and_cutoff():
+def test_recall_checks_revision_section_and_rank():
     reference = Reference(label_id="r2", section="warnings", phrase="sentinel warning")
     hits = [
         Hit(1, "r1", "warnings", "The sentinel warning is in this older revision."),
@@ -41,7 +41,7 @@ def test_recall_and_phrase_evidence_distinguish_revision_section_and_cutoff():
     assert evidence_hit(hits, [reference], 4)
 
 
-def test_quality_gate_enforces_thresholds_without_rounding():
+def test_gate_uses_unrounded_thresholds():
     run = "postgres/rerank/fake"
     boundary = {
         "answerable": 20,
@@ -68,7 +68,7 @@ def test_quality_gate_enforces_thresholds_without_rounding():
     ]
 
 
-def test_rubric_rejects_unsupported_answer_text_even_with_a_valid_citation():
+def test_rubric_rejects_extra_answer_text():
     quote = "The label mentions a sentinel warning."
     citation = Citation(label_id="r1", section="warnings", quote=quote)
     case = Case(

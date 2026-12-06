@@ -4,12 +4,11 @@ cd "$(dirname "$0")/.."
 
 test_dir="$PWD/.local/test-results"
 mkdir -p "$test_dir/tmp"
-# Use a separate project and disposable volumes so existing demo data is untouched.
+# Cleanup deletes volumes. Use a fresh project for every test run.
 compose=(docker compose --env-file /dev/null -p "labelqa-test-$$"
   -f compose.yaml -f tests/compose.yaml --profile opensearch)
 
-# Give the Python tools only local test settings, even if the invoking shell has
-# a different database or provider configured.
+# Ignore shell settings that could point tests at a live database or provider.
 test_env=(/usr/bin/env -i "PATH=$PATH" "HOME=$HOME"
   "UV_PROJECT_ENVIRONMENT=$PWD/.local/test-venv"
   "UV_CACHE_DIR=$PWD/.local/uv-cache"

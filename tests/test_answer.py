@@ -69,7 +69,7 @@ def test_rejects_unverifiable_or_partial_quote(bad_citation):
         validate(evidence_answer([bad_citation]), [LABEL])
 
 
-def test_rejects_unsupported_answer_and_duplicate_citations():
+def test_rejects_extra_text_and_duplicate_quotes():
     hallucination = Answer(answer="Invented summary.", citations=[citation()], refused=False)
     for answer in (hallucination, evidence_answer([citation(), citation()])):
         with pytest.raises(ValueError):
@@ -118,7 +118,7 @@ def test_refuses_personal_advice_injection_and_off_topic(question):
 
 
 @pytest.mark.parametrize("excerpt_id,valid", [(0, True), (1, True), (999, False)])
-def test_remote_provider_selection_is_converted_to_exact_evidence(monkeypatch, excerpt_id, valid):
+def test_provider_selection_returns_verbatim_quote(monkeypatch, excerpt_id, valid):
     def select(self, messages):
         assert '"id": 1' in messages[-1]["content"]
         return Proposal(f'{{"excerpt_id": {excerpt_id}}}', Usage(12, 5))
@@ -136,7 +136,7 @@ def test_remote_provider_selection_is_converted_to_exact_evidence(monkeypatch, e
             Answer.model_validate_json(result.payload)
 
 
-def test_unsupported_topic_with_generic_overlap_refuses_before_provider():
+def test_unsupported_subject_skips_provider():
     question = "What trial does metformin cite about lactic acidosis in birds?"
     provider = Recorder([])
     result = make_assistant(provider).ask(question)
@@ -160,9 +160,7 @@ def test_unsupported_topic_with_generic_overlap_refuses_before_provider():
     ],
     ids=["no-choices", "negative-token-count", "string-token-count", "boolean-token-count"],
 )
-def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
-    monkeypatch, bad_envelope
-):
+def test_invalid_hosted_usage_triggers_retry(monkeypatch, bad_envelope):
     envelopes = iter(
         [
             bad_envelope,
@@ -213,7 +211,7 @@ def test_malformed_hosted_envelope_retries_without_counting_invalid_usage(
         ("https://provider.test/v1", None),
     ],
 )
-def test_hosted_settings_require_a_key_and_safe_transport(url, key):
+def test_hosted_settings_require_key_and_https(url, key):
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError, match="A hosted provider requires") as caught:
@@ -229,7 +227,7 @@ def test_metering_rejects_invalid_rates(rate):
         Settings(input_usd_per_million=rate)
 
 
-def test_excerpt_limit_handles_an_early_space_before_a_long_token():
+def test_excerpt_handles_long_token():
     from labelqa.answer import excerpts
 
     text = "A " + "x" * 600

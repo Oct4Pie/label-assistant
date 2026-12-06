@@ -7,8 +7,6 @@ from labelqa.store import Hit
 
 
 class OnnxRanker:
-    """Promote passages in a section predicted from the question."""
-
     def __init__(self, directory: Path):
         import onnxruntime as ort
         from tokenizers import Tokenizer

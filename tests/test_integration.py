@@ -51,7 +51,7 @@ def store(database):
         store.close()
 
 
-def test_idempotency_latest_revision_and_preserved_historical_source(store):
+def test_reimport_and_revision_history(store):
     version1 = Label(
         "r1",
         "set",
@@ -156,7 +156,7 @@ def revision():
     )
 
 
-def test_simultaneous_imports_commit_exactly_one_complete_revision(store, revision):
+def test_concurrent_imports_commit_once(store, revision):
     workers = 6
     start = Barrier(workers, timeout=10)
 
@@ -174,7 +174,7 @@ def test_simultaneous_imports_commit_exactly_one_complete_revision(store, revisi
         assert store.section(revision.id, section)["body"] == text
 
 
-def test_failed_chunk_insert_rolls_back_entire_revision_and_allows_retry(store, revision):
+def test_failed_import_rolls_back(store, revision):
     with store.pool.connection() as connection:
         connection.execute(
             "ALTER TABLE chunks ADD CONSTRAINT reject_warning CHECK (section <> 'warnings')"
@@ -194,7 +194,7 @@ def test_failed_chunk_insert_rolls_back_entire_revision_and_allows_retry(store, 
     assert {row["section"]: row["body"] for row in store.index_rows()} == revision.sections
 
 
-def test_keyword_projection_drops_stale_revision_before_alias_swap(store, keyword_index, revision):
+def test_keyword_search_drops_stale_hits(store, keyword_index, revision):
     newer = replace(
         revision,
         id="r2",
@@ -220,7 +220,7 @@ def test_keyword_projection_drops_stale_revision_before_alias_swap(store, keywor
     assert keyword_index.keyword("sentinel", "example", 5) == []
 
 
-def test_postgres_resolution_enforces_scope_and_preserves_keyword_order(store, revision):
+def test_keyword_hits_keep_scope_and_order(store, revision):
     other = replace(revision, id="other", set_id="other-set", aliases=("another",))
     store.ingest([revision, other])
     scoped = [row["id"] for row in store.index_rows() if row["aliases"] == ["example"]]
@@ -233,9 +233,7 @@ def test_postgres_resolution_enforces_scope_and_preserves_keyword_order(store, r
     ]
 
 
-def test_failed_bulk_rebuild_keeps_live_alias_and_removes_partial_index(
-    store, keyword_index, revision, monkeypatch
-):
+def test_failed_rebuild_keeps_live_alias(store, keyword_index, revision, monkeypatch):
     store.ingest([revision])
     keyword_index.rebuild()
     rows = store.index_rows()
@@ -250,8 +248,7 @@ def test_failed_bulk_rebuild_keeps_live_alias_and_removes_partial_index(
 
         old_alias = client.get(f"/_alias/{alias}").raise_for_status().json()
         old_indices = indices()
-        # Send one invalid document after a valid one. OpenSearch returns HTTP 200
-        # with an item-level mapping error, after indexing the valid document.
+        # A bulk request can return HTTP 200 with a per-item mapping error.
         with monkeypatch.context() as override:
             override.setattr(
                 store, "index_rows", lambda: [rows[0], {**rows[1], "id": "invalid-long"}]
@@ -267,7 +264,7 @@ def test_failed_bulk_rebuild_keeps_live_alias_and_removes_partial_index(
         assert set(client.get(f"/_alias/{alias}").raise_for_status().json()) == {new_index}
 
 
-def test_public_api_scopes_interaction_queries_and_escapes_source_text(database, store, revision):
+def test_interaction_scope_and_source_escaping(database, store, revision):
     quote = "This label mentions another and identifies sentinel <em>text</em> & details."
     requested = replace(revision, sections={"drug_interactions": quote})
     other = replace(
@@ -316,7 +313,7 @@ def test_public_api_scopes_interaction_queries_and_escapes_source_text(database,
         )
 
 
-def test_api_validation_rejects_malformed_inputs_and_honors_trimmed_length(database):
+def test_api_validates_trimmed_input(database):
     with TestClient(create_app(Settings(database_url=database))) as client:
         for bad in (
             {"question": "  xx  "},
@@ -341,7 +338,7 @@ def test_api_validation_rejects_malformed_inputs_and_honors_trimmed_length(datab
             assert response.json()["refused"]
 
 
-def test_form_returns_a_full_page_without_htmx_and_renders_invalid_input(database):
+def test_native_form_renders_full_page(database):
     with TestClient(create_app(Settings(database_url=database))) as client:
         full = client.post("/answer", data={"question": "Unknown drug"})
         assert full.status_code == 200
@@ -357,9 +354,7 @@ def test_form_returns_a_full_page_without_htmx_and_renders_invalid_input(databas
         assert '<p role="alert">Enter a question' in invalid_full.text
 
 
-def test_opensearch_route_refuses_without_an_alias_then_recovers(
-    database, store, keyword_index, revision
-):
+def test_opensearch_route_needs_index_alias(database, store, keyword_index, revision):
     store.ingest([revision])
     config = Settings(database_url=database, keyword="opensearch", opensearch_url=keyword_index.url)
     payload = {"question": "What sentinel warning does example list?"}
@@ -381,7 +376,7 @@ def test_opensearch_route_refuses_without_an_alias_then_recovers(
         ]
 
 
-def test_html_form_validates_the_same_trimmed_question_boundaries_as_json(database):
+def test_form_validates_trimmed_input(database):
     with TestClient(create_app(Settings(database_url=database))) as client:
         for length, expected_status in ((0, 422), (2, 422), (3, 200), (480, 200), (481, 422)):
             response = client.post("/answer", data={"question": "  " + "a" * length + "  "})
@@ -395,7 +390,7 @@ def test_html_form_validates_the_same_trimmed_question_boundaries_as_json(databa
         ("/answer", "application/x-www-form-urlencoded"),
     ],
 )
-def test_question_endpoints_reject_oversized_streams_before_parsing(database, path, content_type):
+def test_rejects_oversized_question_streams(database, path, content_type):
     with TestClient(create_app(Settings(database_url=database))) as client:
         response = client.post(
             path,
@@ -413,7 +408,7 @@ def test_database_open_failure_closes_pool(database):
     assert broken.pool.closed
 
 
-def test_lifespan_can_restart_and_reports_database_unavailable(database):
+def test_lifespan_restart_and_database_outage(database):
     app = create_app(Settings(database_url=database))
     for _ in range(2):
         with TestClient(app) as client:
@@ -426,14 +421,14 @@ def test_lifespan_can_restart_and_reports_database_unavailable(database):
             assert client.get("/health").status_code == 503
 
 
-def test_existing_embeddings_upgrade_once_without_replacing_passages(database, store, revision):
-    from labelqa.embedding import embed
+def test_vector_upgrade_preserves_passages(database, store, revision):
+    from labelqa.word_vectors import hash_words
 
     store.ingest([revision])
     original = store.index_rows()
     with store.pool.connection() as connection:
         connection.execute("DELETE FROM embedding_migrations")
-        connection.execute("UPDATE chunks SET embedding=%s::vector", (embed(""),))
+        connection.execute("UPDATE chunks SET embedding=%s::vector", (hash_words(""),))
     upgraded = Store(database)
     upgraded.open()
     try:
@@ -442,7 +437,7 @@ def test_existing_embeddings_upgrade_once_without_replacing_passages(database, s
             for row in original:
                 result = connection.execute(
                     "SELECT embedding <=> %s::vector AS distance FROM chunks WHERE id=%s",
-                    (embed(row["section"] + " " + row["body"]), row["id"]),
+                    (hash_words(row["section"] + " " + row["body"]), row["id"]),
                 ).fetchone()
                 assert result["distance"] == pytest.approx(0)
             assert connection.execute("SELECT name FROM embedding_migrations").fetchall() == [
@@ -452,9 +447,7 @@ def test_existing_embeddings_upgrade_once_without_replacing_passages(database, s
         upgraded.close()
 
 
-def test_concurrent_keyword_rebuild_cannot_publish_an_older_snapshot(
-    store, keyword_index, revision
-):
+def test_concurrent_index_publication_is_locked(store, keyword_index, revision):
     store.ingest([revision])
     with store.pool.connection() as connection:
         connection.execute(
@@ -466,9 +459,7 @@ def test_concurrent_keyword_rebuild_cannot_publish_an_older_snapshot(
     assert keyword_index.rebuild() == len(store.index_rows())
 
 
-def test_malformed_keyword_response_is_handled_like_an_index_outage(
-    database, store, keyword_index, revision, monkeypatch
-):
+def test_malformed_search_response_refuses(database, store, keyword_index, revision, monkeypatch):
     store.ingest([revision])
 
     def malformed(*args, **kwargs):

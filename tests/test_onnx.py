@@ -11,7 +11,6 @@ from labelqa.store import Hit
 
 @pytest.fixture
 def local_bundle(tmp_path):
-    # A tokenizer and tiny graph exercise the real CPU runtime without trained weights.
     vocab = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "contraindications", "interactions"]
     tokenizer = Tokenizer(models.WordPiece({token: i for i, token in enumerate(vocab)}))
     tokenizer.normalizer = normalizers.BertNormalizer()
@@ -42,7 +41,7 @@ def local_bundle(tmp_path):
     return tmp_path
 
 
-def test_onnx_promotes_question_section_through_real_runtime(local_bundle):
+def test_onnx_promotes_predicted_section(local_bundle):
     ranker = OnnxRanker(local_bundle)
     contraindication = Hit(1, "r1", "contraindications", "Example contraindication.")
     interaction = Hit(2, "r1", "drug_interactions", "Example interaction.")

@@ -34,8 +34,7 @@ QuestionText = Annotated[
 
 
 class QuestionBodyLimit:
-    """Bound both question endpoints before FastAPI parses JSON or form data."""
-
+    # A form or JSON validator runs after FastAPI has read the body.
     max_bytes = 8 * 1024
 
     def __init__(self, app: ASGIApp):

@@ -4,8 +4,8 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from labelqa.embedding import terms
 from labelqa.store import Hit
+from labelqa.word_vectors import terms
 
 KeywordSearch = Callable[[str, str, int], list[Hit]]
 Reranker = Callable[[str, list[Hit]], list[Hit]]
@@ -40,12 +40,12 @@ def lexical_rerank(question: str, hits: list[Hit]) -> list[Hit]:
     return [hits[index] for index in sorted(range(len(hits)), key=score, reverse=True)]
 
 
-def fuse(rankings: list[list[Hit]], constant: int = 60) -> list[Hit]:
+def fuse(rankings: list[list[Hit]]) -> list[Hit]:
     scores: dict[int, float] = {}
     hits: dict[int, Hit] = {}
     for ranking in rankings:
         for rank, hit in enumerate(ranking, 1):
-            scores[hit.id] = scores.get(hit.id, 0.0) + 1 / (constant + rank)
+            scores[hit.id] = scores.get(hit.id, 0.0) + 1 / (60 + rank)
             hits[hit.id] = hit
     return [hits[key] for key in sorted(scores, key=lambda key: (-scores[key], key))]
 
@@ -68,17 +68,16 @@ class Search:
     vector: KeywordSearch
     keyword: KeywordSearch
     reranker: Reranker = lexical_rerank
-    candidate_limit: int = 24
-    context_limit: int = 5
 
     def retrieve(self, query: str, drug: str, mode: str) -> tuple[list[Hit], SearchTrace]:
+        candidates, context = 24, 5
         trace = SearchTrace()
-        vector = trace.run("vector", lambda: self.vector(query, drug, self.candidate_limit))
+        vector = trace.run("vector", lambda: self.vector(query, drug, candidates))
         if mode == "vector":
-            return vector[: self.context_limit], trace
-        keyword = trace.run("keyword", lambda: self.keyword(query, drug, self.candidate_limit))
+            return vector[:context], trace
+        keyword = trace.run("keyword", lambda: self.keyword(query, drug, candidates))
         fused = trace.run("hybrid", lambda: fuse([vector, keyword]))
         if mode == "hybrid":
-            return fused[: self.context_limit], trace
-        ranked = trace.run("rerank", lambda: self.reranker(query, fused[: self.candidate_limit]))
-        return ranked[: self.context_limit], trace
+            return fused[:context], trace
+        ranked = trace.run("rerank", lambda: self.reranker(query, fused[:candidates]))
+        return ranked[:context], trace

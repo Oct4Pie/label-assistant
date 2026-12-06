@@ -1,5 +1,3 @@
-"""A reproducible offline vector baseline using signed token hashing."""
-
 import hashlib
 import re
 
@@ -17,7 +15,7 @@ def terms(text: str) -> list[str]:
     return [word for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in STOP]
 
 
-def embed(text: str) -> str:
+def hash_words(text: str) -> str:
     vector = np.zeros(DIMENSIONS, dtype=np.float32)
     for word in set(terms(text)):
         digest = hashlib.blake2s(word.encode(), digest_size=4).digest()

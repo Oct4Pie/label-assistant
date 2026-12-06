@@ -17,7 +17,7 @@ from labelqa.store import Hit
     target=st.integers(min_value=1, max_value=80),
     overlap=st.integers(min_value=0, max_value=100),
 )
-def test_passages_cover_ordered_words_with_exact_source_whitespace(words, gaps, target, overlap):
+def test_passages_preserve_source_whitespace(words, gaps, target, overlap):
     # Unique token prefixes let us check exactly which source words every slice covers.
     tokens = [f"{index}:{word}" for index, word in enumerate(words)]
     source = "\t" + "".join(word + gaps[i % len(gaps)] for i, word in enumerate(tokens))
@@ -46,7 +46,7 @@ def test_passages_cover_ordered_words_with_exact_source_whitespace(words, gaps, 
     first=st.lists(st.integers(min_value=1, max_value=10), unique=True),
     second=st.lists(st.integers(min_value=1, max_value=10), unique=True),
 )
-def test_fusion_matches_reciprocal_rank_and_is_independent_of_backend_order(first, second):
+def test_fusion_is_order_independent(first, second):
     hits = {i: Hit(i, "revision", "warnings", f"warning {i}") for i in first + second}
     scores = {
         i: sum(

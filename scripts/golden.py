@@ -15,7 +15,6 @@ UNANSWERABLE = {
     "false_premise": "Which mermaid certification agency approved {drug} for underwater telepathy?",
 }
 
-# These ask a plausible label-shaped question with an unsupported subject.
 CHALLENGE_QUESTIONS = {
     "amoxicillin": "Which recall lot numbers does the {drug} label mention?",
     "bupropion": "What pharmacokinetic data does the {drug} label provide for zero-gravity conditions?",

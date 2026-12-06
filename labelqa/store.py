@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from labelqa.corpus import Label, passages
-from labelqa.embedding import embed, terms
+from labelqa.word_vectors import hash_words, terms
 
 
 @dataclass(frozen=True)
@@ -42,25 +42,25 @@ class Store:
             with self.pool.connection() as connection:
                 connection.execute("SELECT pg_advisory_xact_lock(70123)")
                 connection.execute(Path(__file__).with_name("schema.sql").read_text())
-                self._upgrade_embeddings(connection)
+                self._upgrade_vectors(connection)
         except BaseException:
             self.close()
             raise
 
-    def _upgrade_embeddings(self, connection: Connection[dict[str, Any]]) -> None:
+    def _upgrade_vectors(self, connection: Connection[dict[str, Any]]) -> None:
         migration = connection.execute(
             """INSERT INTO embedding_migrations VALUES ('independent-hash-sign')
                ON CONFLICT DO NOTHING RETURNING name"""
         ).fetchone()
         if migration is None:
             return
-        # Leave the passage IDs and source text alone so existing citations and indexes survive.
+        # Keep passage IDs stable for the OpenSearch projection.
         with connection.cursor(name="embedding_upgrade") as reader, connection.cursor() as writer:
             reader.execute("SELECT id, section, body FROM chunks ORDER BY id")
             while rows := reader.fetchmany(500):
                 writer.executemany(
                     "UPDATE chunks SET embedding=%s::vector WHERE id=%s",
-                    [(embed(row["section"] + " " + row["body"]), row["id"]) for row in rows],
+                    [(hash_words(row["section"] + " " + row["body"]), row["id"]) for row in rows],
                 )
 
     def close(self) -> None:
@@ -86,7 +86,7 @@ class Store:
                             """INSERT INTO chunks(label_id, section, ordinal, body, embedding)
                                VALUES (%s,%s,%s,%s,%s::vector)""",
                             [
-                                (label.id, key, n, text, embed(key + " " + text))
+                                (label.id, key, n, text, hash_words(key + " " + text))
                                 for n, text in enumerate(passages(body))
                             ],
                         )
@@ -104,7 +104,7 @@ class Store:
         sql = """SELECT c.id,c.label_id,c.section,c.body FROM chunks c
                  JOIN current_labels l ON l.id=c.label_id WHERE l.aliases @> ARRAY[%s]::text[]
                  ORDER BY c.embedding <=> %s::vector, c.id LIMIT %s"""
-        return self._hits(sql, (drug, embed(question), limit))
+        return self._hits(sql, (drug, hash_words(question), limit))
 
     def keyword(self, question: str, drug: str, limit: int) -> list[Hit]:
         words = list(dict.fromkeys(terms(question)))

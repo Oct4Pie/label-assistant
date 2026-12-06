@@ -1,5 +1,3 @@
-"""Build an immutable index then atomically publish it through an alias."""
-
 import json
 import logging
 from uuid import uuid4

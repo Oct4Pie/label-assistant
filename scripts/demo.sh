@@ -2,7 +2,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# A checkout gets its own Compose project and Docker assigns the browser port.
 checkout_id=$(printf '%s' "$PWD" | cksum | cut -d ' ' -f 1)
 compose=(docker compose --env-file /dev/null -p "labelqa-demo-$checkout_id"
   -f compose.yaml -f scripts/demo.compose.yaml)

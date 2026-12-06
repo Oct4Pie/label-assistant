@@ -28,20 +28,6 @@ REVISION = "30b0a37ccaaa32f332884b96992754e246e48c5f"
 GOLDEN = Path("eval/golden.jsonl")
 
 
-def download_weights(root: Path) -> Path:
-    directory = root / "base"
-    directory.mkdir(parents=True, exist_ok=True)
-    for name in ("model.safetensors", "config.json", "vocab.txt"):
-        destination = directory / name
-        if not destination.exists():
-            temporary = destination.with_suffix(".part")
-            url = f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}/{name}"
-            with urllib.request.urlopen(url, timeout=60) as response:
-                temporary.write_bytes(response.read())
-            temporary.replace(destination)
-    return directory
-
-
 class Export(torch.nn.Module):
     def __init__(self, model):
         super().__init__()
@@ -63,7 +49,16 @@ def main() -> None:
     root = args.output.resolve().parent
     root.mkdir(parents=True, exist_ok=True)
     args.output.mkdir(parents=True, exist_ok=True)
-    base = download_weights(root)
+    base = root / "base"
+    base.mkdir(parents=True, exist_ok=True)
+    for name in ("model.safetensors", "config.json", "vocab.txt"):
+        destination = base / name
+        if not destination.exists():
+            temporary = destination.with_suffix(".part")
+            url = f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}/{name}"
+            with urllib.request.urlopen(url, timeout=60) as response:
+                temporary.write_bytes(response.read())
+            temporary.replace(destination)
     torch.set_num_threads(args.threads)
     set_seed(42)
     cases = [json.loads(line) for line in GOLDEN.read_text().splitlines()]

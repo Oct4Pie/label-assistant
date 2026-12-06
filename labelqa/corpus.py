@@ -1,5 +1,3 @@
-"""Translate openFDA bulk payloads to immutable sections and contiguous passages."""
-
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -126,7 +124,7 @@ def parse_label(record: object) -> Label | None:
 
 
 def passages(text: str, target: int = 880, overlap: int = 140) -> Iterator[str]:
-    """Keep offsets implicit by slicing the unmodified text at word boundaries."""
+    # Slice the source directly so the citation check sees the same whitespace.
     words = list(re.finditer(r"\S+", text))
     start = 0
     while start < len(words):
