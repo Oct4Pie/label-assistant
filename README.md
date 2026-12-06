@@ -28,9 +28,22 @@ curl -fsS http://localhost:8000/api/ask \
 curl -fsS http://localhost:8000/metrics
 ```
 
+## Run the tests
+
+With uv and Docker Compose v2.24.4 or newer available, run:
+
+```sh
+./scripts/test.sh
+```
+
+The command installs the locked Python 3.12 test environment, verifies the pinned public FDA
+sample, and runs pytest, the full golden evaluation on both keyword backends, and the deliberate
+prompt regression. It starts and removes its own Postgres and OpenSearch services. CI runs the
+same command. See the [review guide](docs/REVIEW_GUIDE.md#tests) for coverage and limits.
+
 ## Reproduce the evaluation
 
-Use Python 3.12 through uv to run the checks. [uv documentation](https://docs.astral.sh/uv/)
+Use these commands when you want to keep the evaluation database running for experiments.
 
 ```sh
 uv sync --locked
@@ -39,13 +52,9 @@ docker compose --profile opensearch up -d --wait postgres opensearch
 uv run --locked python -m scripts.ingest .local/sample.json --index-opensearch
 uv run --locked python -m scripts.evaluate --keyword both --gate
 uv run --locked python -m scripts.mutation_demo
-
-LABELQA_TEST_DATABASE_URL=postgresql://labels:labels@127.0.0.1:56749/labels \
-LABELQA_TEST_OPENSEARCH_URL=http://127.0.0.1:59200 \
-  uv run --locked pytest -q
 ```
 
-Evaluation writes per-case JSON and a Markdown table to `.local/eval.*`. GitHub Actions runs the smoke set on changes and the full set on schedule, and attaches both files to each run. The workflow definition is local to this repository.
+Evaluation writes per-case JSON and a Markdown table to `.local/eval.*`. GitHub Actions attaches the full evaluation and prompt regression reports.
 
 The corpus came from an [openFDA drug-label bulk partition](https://open.fda.gov/apis/drug/label/download/). The sample manifest pins exact record digests. For the bulk extraction route, broader ingestion, and the provider settings, see [Design](docs/DESIGN.md). For testing and review order, start with the [review guide](docs/REVIEW_GUIDE.md).
 

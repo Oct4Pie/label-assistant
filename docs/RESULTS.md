@@ -2,6 +2,30 @@
 
 Measured on December 5, 2026 on an Apple M5 Max with 18 CPU cores and 128 GiB unified memory. Python ran natively on macOS. Postgres 17 with pgvector 0.8.1 and OpenSearch 2.19.2 ran in Docker. The full workload used 12 label revisions, 1,369 passages, 96 answerable questions and 72 refusal cases. Queries ran sequentially against an already loaded corpus. Timings measure service processing and exclude HTTP client round trips to FastAPI, offline grading and model loading.
 
+## Second-pass test results
+
+Measured on December 5, 2026 on the same Apple M5 Max with 18 CPU cores and 128 GiB unified
+memory. Python 3.12 and ONNX Runtime ran on the host. Postgres 17 with pgvector 0.8.1 and
+OpenSearch 2.19.2 ran in Docker.
+
+| Pytest workload | Before | After |
+|---|---:|---:|
+| Standard suite, including database and search integration tests | 26 | 51 |
+| Separate check on an existing MLflow-restored ONNX artifact | 1 | 1 |
+| Total passing tests across both workloads | 27 | 52 |
+
+The standard suite now includes a generated CPU ONNX model. The separate restored-artifact
+check used an existing local bundle for both measurements. Coverage.py reported 573 of 593
+statements (96.6%) and 100 of 114 branches (87.7%) in `labelqa/` during the 51-test run.
+Baseline coverage was not measured. The pytest counts and coverage exclude the CLI evaluation
+and prompt mutation.
+
+`./scripts/test.sh` also ran the 168-case golden workload across five retrieval configurations,
+using 12 label revisions and 1,369 passages. The default Postgres reranker passed with 82 of 96
+correct answers, 72 of 72 clean refusals, and zero invalid citations. The deliberate prompt
+regression failed the expected gates. See [Tests](REVIEW_GUIDE.md#tests) for the workload and
+remaining gaps.
+
 ## Retrieval and answers on the full set
 
 | Run | Recall@1 | Recall@5 | Evidence@5 | Correct | Refused negatives | False refusals | Invalid citations | p50 / p95 ms | Model $/question |
