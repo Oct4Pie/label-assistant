@@ -226,3 +226,12 @@ def test_metering_rejects_invalid_rates(rate):
 
     with pytest.raises(ValidationError, match="input_usd_per_million"):
         Settings(input_usd_per_million=rate)
+
+
+def test_excerpt_limit_handles_an_early_space_before_a_long_token():
+    from labelqa.answer import excerpts
+
+    text = "A " + "x" * 600
+    chunks = excerpts(text)
+    assert all(12 <= len(quote) <= 400 and quote in text for quote in chunks)
+    assert "".join(chunks) == text

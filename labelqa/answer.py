@@ -86,7 +86,8 @@ def excerpts(body: str) -> list[str]:
         piece = piece.strip()
         while len(piece) > EVIDENCE_LIMIT:
             split = piece.rfind(" ", 0, EVIDENCE_LIMIT + 1)
-            split = split if split > 0 else EVIDENCE_LIMIT
+            if split < 12 or len(piece[:split].rstrip()) < 12:
+                split = EVIDENCE_LIMIT
             result.append(piece[:split].rstrip())
             piece = piece[split:].lstrip()
         if len(piece) >= 12:
