@@ -150,7 +150,7 @@ def summarize(rows: list[dict]) -> dict:
         "answerable": len(positives),
         "unanswerable": len(negatives),
         "correct_answers": sum(row["correct"] for row in positives),
-        "refused_unanswerable": sum(row["refused"] for row in negatives),
+        "refused_unanswerable": sum(row["correct"] for row in negatives),
         "false_refusals": sum(row["refused"] for row in positives),
         "citations": sum(row["citations"] for row in rows),
         "invalid_citations": sum(row["invalid"] for row in rows),
