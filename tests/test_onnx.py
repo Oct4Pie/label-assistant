@@ -3,6 +3,7 @@ import json
 import onnx
 import pytest
 from onnx import TensorProto, helper
+from tokenizers import BertWordPieceTokenizer
 
 from labelqa.onnx_ranker import OnnxRanker
 from labelqa.store import Hit
@@ -11,10 +12,11 @@ from labelqa.store import Hit
 @pytest.fixture
 def local_bundle(tmp_path):
     # A tokenizer and tiny graph exercise the real CPU runtime without trained weights.
-    (tmp_path / "config.json").write_text('{"model_type":"bert"}')
-    (tmp_path / "vocab.txt").write_text(
+    vocab = tmp_path / "vocab.txt"
+    vocab.write_text(
         "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\ncontraindications\ninteractions\n"
     )
+    BertWordPieceTokenizer(str(vocab)).save(str(tmp_path / "tokenizer.json"))
     sections = ["contraindications", "drug_interactions"]
     (tmp_path / "sections.json").write_text(json.dumps(sections))
     inputs = [
@@ -46,3 +48,4 @@ def test_onnx_promotes_question_section_through_real_runtime(local_bundle):
     hits = [interaction, contraindication]
     assert ranker.rerank("contraindications", hits) == [contraindication, interaction]
     assert ranker.rerank("interactions", hits[::-1]) == [interaction, contraindication]
+    assert len(ranker.tokenizer.encode("interactions " * 200).ids) == 96

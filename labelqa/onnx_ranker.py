@@ -11,9 +11,11 @@ class OnnxRanker:
 
     def __init__(self, directory: Path):
         import onnxruntime as ort
-        from transformers import AutoTokenizer
+        from tokenizers import Tokenizer
 
-        self.tokenizer = AutoTokenizer.from_pretrained(directory, local_files_only=True)
+        self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
+        self.tokenizer.enable_truncation(max_length=96)
+        self.tokenizer.no_padding()
         self.sections: list[str] = json.loads((directory / "sections.json").read_text())
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
@@ -24,8 +26,11 @@ class OnnxRanker:
         )
 
     def predict(self, question: str) -> dict[str, float]:
-        inputs = self.tokenizer(question, return_tensors="np", truncation=True, max_length=96)
-        features = {name: inputs[name].astype(np.int64) for name in ("input_ids", "attention_mask")}
+        tokens = self.tokenizer.encode(question)
+        features = {
+            "input_ids": np.array([tokens.ids], dtype=np.int64),
+            "attention_mask": np.array([tokens.attention_mask], dtype=np.int64),
+        }
         logits = self.session.run(["logits"], features)[0][0]
         scores = np.exp(logits - max(logits))
         scores /= sum(scores)
