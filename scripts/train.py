@@ -161,7 +161,7 @@ def main() -> None:
             opset_version=17,
             dynamo=False,
         )
-        tokenizer.save_pretrained(args.output)
+        tokenizer_files = tokenizer.save_pretrained(args.output)
         (args.output / "sections.json").write_text(json.dumps(sections))
         ranker = OnnxRanker(args.output)
         parity_inputs = {
@@ -184,9 +184,16 @@ def main() -> None:
         mlflow.log_metric("held_out_section_accuracy", correct / len(held))
         model_name = "labelqa-section-classifier"
         info = mlflow.onnx.log_model(
-            onnx.load(args.output / "ranker.onnx"), name="onnx",
-            extra_files=[str(path) for path in args.output.iterdir() if path.name != "ranker.onnx"],
-            pip_requirements=[f"{package}=={version(package)}" for package in ("onnx", "onnxruntime", "numpy")],
+            onnx.load(args.output / "ranker.onnx"),
+            name="onnx",
+            extra_files=[
+                str(path)
+                for path in (*map(Path, tokenizer_files), args.output / "sections.json")
+                if path.is_file()
+            ],
+            pip_requirements=[
+                f"{package}=={version(package)}" for package in ("onnx", "onnxruntime", "numpy")
+            ],
             save_as_external_data=False,
         )
         registered = mlflow.register_model(info.model_uri, model_name)
