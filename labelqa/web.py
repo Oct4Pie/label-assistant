@@ -4,11 +4,12 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from labelqa.answer import Answer, FakeProvider, HTTPProvider
 from labelqa.config import Settings
@@ -25,6 +26,44 @@ TEMPLATES = Jinja2Templates(directory=DIRECTORY / "templates")
 QuestionText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=480)
 ]
+
+
+class QuestionBodyLimit:
+    """Bound both question endpoints before FastAPI parses JSON or form data."""
+
+    max_bytes = 8 * 1024
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["method"] != "POST"
+            or scope["path"].rstrip("/") not in {"/api/ask", "/answer"}
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.max_bytes:
+                await JSONResponse({"detail": "Question request is too large"}, 413)(
+                    scope, receive, send
+                )
+                return
+            body.extend(chunk)
+            if not message.get("more_body"):
+                break
+
+        async def replay() -> Message:
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay, send)
 
 
 class Question(BaseModel):
@@ -70,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
         description="Research and education only. This tool does not provide medical advice.",
     )
+    app.add_middleware(QuestionBodyLimit)
     app.mount("/static", StaticFiles(directory=DIRECTORY / "static"), name="static")
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)

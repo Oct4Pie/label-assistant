@@ -370,3 +370,21 @@ def test_html_form_validates_the_same_trimmed_question_boundaries_as_json(databa
         for length, expected_status in ((0, 422), (2, 422), (3, 200), (480, 200), (481, 422)):
             response = client.post("/answer", data={"question": "  " + "a" * length + "  "})
             assert response.status_code == expected_status, length
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type"),
+    [
+        ("/api/ask", "application/json"),
+        ("/answer", "application/x-www-form-urlencoded"),
+    ],
+)
+def test_question_endpoints_reject_oversized_streams_before_parsing(database, path, content_type):
+    with TestClient(create_app(Settings(database_url=database))) as client:
+        response = client.post(
+            path,
+            content=iter([b" " * 4096] * 3),
+            headers={"Content-Type": content_type},
+        )
+        assert response.status_code == 413
+        assert response.json() == {"detail": "Question request is too large"}
