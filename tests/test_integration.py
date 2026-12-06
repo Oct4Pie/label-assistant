@@ -450,3 +450,35 @@ def test_existing_embeddings_upgrade_once_without_replacing_passages(database, s
             ]
     finally:
         upgraded.close()
+
+
+def test_concurrent_keyword_rebuild_cannot_publish_an_older_snapshot(
+    store, keyword_index, revision
+):
+    store.ingest([revision])
+    with store.pool.connection() as connection:
+        connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            (labelqa.opensearch.ALIAS,),
+        )
+        with pytest.raises(RuntimeError, match="rebuild already in progress"):
+            keyword_index.rebuild()
+    assert keyword_index.rebuild() == len(store.index_rows())
+
+
+def test_malformed_keyword_response_is_handled_like_an_index_outage(
+    database, store, keyword_index, revision, monkeypatch
+):
+    store.ingest([revision])
+
+    def malformed(*args, **kwargs):
+        return httpx.Response(200, text="not JSON", request=httpx.Request("POST", "http://test"))
+
+    monkeypatch.setattr(labelqa.opensearch.httpx, "post", malformed)
+    config = Settings(database_url=database, keyword="opensearch", opensearch_url=keyword_index.url)
+    with TestClient(create_app(config)) as client:
+        response = client.post(
+            "/api/ask", json={"question": "What sentinel warning does example list?"}
+        )
+        assert response.status_code == 200
+        assert response.json()["refused"] and not response.json()["citations"]

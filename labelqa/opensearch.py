@@ -1,6 +1,7 @@
 """Build an immutable index then atomically publish it through an alias."""
 
 import json
+import logging
 from uuid import uuid4
 
 import httpx
@@ -16,7 +17,17 @@ class OpenSearch:
         self.store = store
 
     def rebuild(self) -> int:
-        rows = self.store.index_rows()
+        # One publisher per database and alias. Snapshot rows only after taking the lock.
+        with self.store.pool.connection() as connection:
+            lock = connection.execute(
+                "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0)) AS acquired",
+                (ALIAS,),
+            ).fetchone()
+            if not lock or not lock["acquired"]:
+                raise RuntimeError("OpenSearch rebuild already in progress")
+            return self._publish(self.store.index_rows())
+
+    def _publish(self, rows: list[dict]) -> int:
         index = "labelqa-" + uuid4().hex
         mapping = {
             "settings": {"number_of_shards": 1, "number_of_replicas": 0},
@@ -50,11 +61,16 @@ class OpenSearch:
                         .raise_for_status()
                         .json()
                     )
-                    if result["errors"]:
+                    if not isinstance(result, dict) or result.get("errors") is not False:
                         raise RuntimeError("OpenSearch bulk index rejected a document")
                 client.post(f"/{index}/_refresh").raise_for_status()
-            except (httpx.HTTPError, RuntimeError):
-                client.delete(f"/{index}")
+            except (httpx.HTTPError, RuntimeError, ValueError):
+                try:
+                    client.delete(f"/{index}").raise_for_status()
+                except httpx.HTTPError:
+                    logging.getLogger(__name__).warning(
+                        "Could not remove unpublished index %s", index
+                    )
                 raise
             # If alias publication times out, outcome is unknown. Keep the index for recovery.
             client.post(
@@ -86,5 +102,8 @@ class OpenSearch:
             timeout=5,
             trust_env=False,
         ).raise_for_status()
-        ids = [int(hit["_id"]) for hit in response.json()["hits"]["hits"]]
+        try:
+            ids = [int(hit["_id"]) for hit in response.json()["hits"]["hits"]]
+        except (KeyError, TypeError, ValueError) as error:
+            raise httpx.DecodingError("Malformed OpenSearch results") from error
         return self.store.resolve_hits(ids, drug)
