@@ -4,8 +4,3 @@ services:
     ports: !override ["127.0.0.1::5432"]
   opensearch:
     ports: !override ["127.0.0.1::9200"]
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
-      interval: 2s
-      timeout: 4s
-      retries: 60

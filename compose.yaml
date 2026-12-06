@@ -43,6 +43,11 @@ services:
       OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports: ["127.0.0.1:59200:9200"]
     volumes: ["os:/usr/share/opensearch/data"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
+      interval: 2s
+      timeout: 4s
+      retries: 60
 volumes:
   pg:
   os:
