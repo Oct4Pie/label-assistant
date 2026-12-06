@@ -438,13 +438,13 @@ def test_existing_embeddings_upgrade_once_without_replacing_passages(database, s
     upgraded.open()
     try:
         assert upgraded.index_rows() == original
-        (row,) = original
         with upgraded.pool.connection() as connection:
-            result = connection.execute(
-                "SELECT embedding <=> %s::vector AS distance FROM chunks",
-                (embed(row["section"] + " " + row["body"]),),
-            ).fetchone()
-            assert result["distance"] == pytest.approx(0)
+            for row in original:
+                result = connection.execute(
+                    "SELECT embedding <=> %s::vector AS distance FROM chunks WHERE id=%s",
+                    (embed(row["section"] + " " + row["body"]), row["id"]),
+                ).fetchone()
+                assert result["distance"] == pytest.approx(0)
             assert connection.execute("SELECT name FROM embedding_migrations").fetchall() == [
                 {"name": "independent-hash-sign"}
             ]
