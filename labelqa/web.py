@@ -1,13 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from labelqa.answer import Answer, FakeProvider, HTTPProvider
 from labelqa.config import Settings
@@ -21,10 +22,15 @@ DIRECTORY = Path(__file__).parent
 TEMPLATES = Jinja2Templates(directory=DIRECTORY / "templates")
 
 
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=3, max_length=480)
+]
+
+
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    question: str = Field(min_length=3, max_length=480)
+    question: QuestionText
     drug: str | None = Field(default=None, min_length=1, max_length=120)
 
 
@@ -76,14 +82,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return assistant.ask(item.question, item.drug).answer
 
     @app.post("/answer", response_class=HTMLResponse, include_in_schema=False)
-    def answer_fragment(
-        request: Request, question: str = Form(min_length=3, max_length=480)
-    ) -> Response:
+    def answer_fragment(request: Request, question: Annotated[QuestionText, Form()]) -> Response:
         assistant: Assistant = request.app.state.assistant
         return TEMPLATES.TemplateResponse(
             request,
             "answer.html",
-            {"answer": assistant.ask(question.strip()).answer},
+            {"answer": assistant.ask(question).answer},
         )
 
     @app.get("/labels/{label_id}/{section}", response_class=HTMLResponse, include_in_schema=False)

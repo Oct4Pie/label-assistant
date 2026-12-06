@@ -363,3 +363,10 @@ def test_opensearch_route_refuses_without_an_alias_then_recovers(
         assert answer["citations"] == [
             {"label_id": revision.id, "section": "warnings", "quote": revision.sections["warnings"]}
         ]
+
+
+def test_html_form_validates_the_same_trimmed_question_boundaries_as_json(database):
+    with TestClient(create_app(Settings(database_url=database))) as client:
+        for length, expected_status in ((0, 422), (2, 422), (3, 200), (480, 200), (481, 422)):
+            response = client.post("/answer", data={"question": "  " + "a" * length + "  "})
+            assert response.status_code == expected_status, length
