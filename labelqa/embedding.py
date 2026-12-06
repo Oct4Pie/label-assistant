@@ -22,7 +22,9 @@ def embed(text: str) -> str:
     for word in set(terms(text)):
         digest = hashlib.blake2s(word.encode(), digest_size=4).digest()
         index = int.from_bytes(digest, "little") % DIMENSIONS
-        vector[index] += 1 if digest[0] & 1 else -1
+        # Use an independent hash bit for the sign so collisions can cancel.
+        sign = hashlib.blake2s(word.encode(), digest_size=1, person=b"sign").digest()[0]
+        vector[index] += 1 if sign & 1 else -1
     norm = np.linalg.norm(vector)
     if norm:
         vector /= norm

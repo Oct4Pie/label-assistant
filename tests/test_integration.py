@@ -408,3 +408,29 @@ def test_lifespan_can_restart_and_reports_database_unavailable(database):
             assert client.get("/health").status_code == 200
             app.state.store.close()
             assert client.get("/health").status_code == 503
+
+
+def test_existing_embeddings_upgrade_once_without_replacing_passages(database, store, revision):
+    from labelqa.embedding import embed
+
+    store.ingest([revision])
+    original = store.index_rows()
+    with store.pool.connection() as connection:
+        connection.execute("DELETE FROM embedding_migrations")
+        connection.execute("UPDATE chunks SET embedding=%s::vector", (embed(""),))
+    upgraded = Store(database)
+    upgraded.open()
+    try:
+        assert upgraded.index_rows() == original
+        (row,) = original
+        with upgraded.pool.connection() as connection:
+            result = connection.execute(
+                "SELECT embedding <=> %s::vector AS distance FROM chunks",
+                (embed(row["section"] + " " + row["body"]),),
+            ).fetchone()
+            assert result["distance"] == pytest.approx(0)
+            assert connection.execute("SELECT name FROM embedding_migrations").fetchall() == [
+                {"name": "independent-hash-sign"}
+            ]
+    finally:
+        upgraded.close()

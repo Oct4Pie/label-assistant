@@ -1,4 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+CREATE TABLE IF NOT EXISTS embedding_migrations (
+    name text PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS labels (
     id text PRIMARY KEY,
     set_id text NOT NULL,

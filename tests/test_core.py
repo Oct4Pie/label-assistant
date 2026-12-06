@@ -108,3 +108,10 @@ def test_bootstrap_reads_bulk_zip_and_preserves_published_sample_on_failure(tmp_
             bootstrap.restore(output, archive)
         assert output.read_bytes() == saved
         assert not output.with_suffix(".part").exists()
+
+
+def test_embedding_hash_collisions_can_have_opposite_signs():
+    from labelqa.embedding import embed
+
+    # These words hash to the same bucket with opposite independent signs.
+    assert embed("token34 token50") == "[" + ",".join(["0"] * 384) + "]"

@@ -42,9 +42,26 @@ class Store:
             with self.pool.connection() as connection:
                 connection.execute("SELECT pg_advisory_xact_lock(70123)")
                 connection.execute(Path(__file__).with_name("schema.sql").read_text())
+                self._upgrade_embeddings(connection)
         except BaseException:
             self.close()
             raise
+
+    def _upgrade_embeddings(self, connection: Connection[dict[str, Any]]) -> None:
+        migration = connection.execute(
+            """INSERT INTO embedding_migrations VALUES ('independent-hash-sign')
+               ON CONFLICT DO NOTHING RETURNING name"""
+        ).fetchone()
+        if migration is None:
+            return
+        # Leave the passage IDs and source text alone so existing citations and indexes survive.
+        with connection.cursor(name="embedding_upgrade") as reader, connection.cursor() as writer:
+            reader.execute("SELECT id, section, body FROM chunks ORDER BY id")
+            while rows := reader.fetchmany(500):
+                writer.executemany(
+                    "UPDATE chunks SET embedding=%s::vector WHERE id=%s",
+                    [(embed(row["section"] + " " + row["body"]), row["id"]) for row in rows],
+                )
 
     def close(self) -> None:
         self.pool.close()
