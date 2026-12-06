@@ -7,3 +7,14 @@
 data/*.zip
 data/sample.json
 mlruns
+.hypothesis
+.pytest_cache
+.mypy_cache
+.ruff_cache
+build
+dist
+docs
+**/*.onnx
+**/*.safetensors
+**/*.pt
+**/*.pth

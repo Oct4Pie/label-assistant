@@ -12,3 +12,18 @@ mlruns/
 data/*.zip
 data/sample.json
 *.tfplan
+
+# Test, packaging, and model artifacts
+.hypothesis/
+.coverage*
+htmlcov/
+build/
+dist/
+*.egg-info/
+*.py[cod]
+*.onnx
+*.safetensors
+*.pt
+*.pth
+data/*.json
+!data/manifest.json
