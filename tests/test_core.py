@@ -128,3 +128,51 @@ def test_parallel_bootstrap_writes_publish_complete_files(tmp_path):
         assert list(workers.map(restore, [destination] * 6)) == [12] * 6
     assert destination.read_bytes() == SAMPLE.read_bytes()
     assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_bulk_sample_keeps_pinned_sample_and_checks_custom_cache(tmp_path, monkeypatch):
+    import sys
+    from zipfile import ZipFile
+
+    from scripts import sample
+
+    monkeypatch.chdir(tmp_path)
+    SAMPLE.parent.mkdir()
+    pinned = "existing evaluation corpus"
+    SAMPLE.write_text(pinned)
+    archive = tmp_path / "partition.zip"
+    record = {
+        "set_id": "set-1",
+        "openfda": {"generic_name": ["example"]},
+        **{
+            key: ["text"]
+            for key in (
+                "warnings",
+                "indications_and_usage",
+                "dosage_and_administration",
+                "drug_interactions",
+                "contraindications",
+            )
+        },
+    }
+    with ZipFile(archive, "w") as file:
+        file.writestr("notes.txt", "ignored")
+        file.writestr("labels.json", json.dumps({"results": [record]}))
+    cmd = [
+        "sample",
+        "--cache",
+        str(archive),
+        "--url",
+        "https://example.test/partition.zip",
+        "--drugs",
+        "example",
+    ]
+    monkeypatch.setattr(sys, "argv", cmd)
+    with pytest.raises(SystemExit, match="2"):
+        sample.main()
+    monkeypatch.setattr(sys, "argv", [*cmd, "--sha256", sample.digest(archive)])
+    sample.main()
+    assert SAMPLE.read_text() == pinned
+    fresh = json.loads(Path(".local/fresh-sample.json").read_text())
+    assert fresh["source"]["sha256"] == sample.digest(archive)
+    assert fresh["results"] == [record]
