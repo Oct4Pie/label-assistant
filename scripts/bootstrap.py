@@ -1,19 +1,17 @@
 """Restore the exact openFDA demo corpus using revision IDs and content digests."""
 
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
-from urllib.error import URLError
-from urllib.parse import urlencode
-from urllib.request import urlopen
 
 from labelqa.corpus import records
 from scripts.files import atomic_output
 
 MANIFEST = Path(__file__).resolve().parents[1] / "data" / "manifest.json"
+SNAPSHOT = MANIFEST.with_name("pinned-labels.json.gz")
 SAMPLE = Path(".local/sample.json")
-OPENFDA = "https://api.fda.gov/drug/label.json"
 
 
 def fingerprint(record: dict) -> str:
@@ -35,7 +33,7 @@ def verify(document: dict, manifest: dict) -> dict:
 
 
 def restore(output: Path, bulk: Path | None = None) -> int:
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if bulk is not None:
         expected = {row["id"] for row in manifest["records"]}
         found = {}
@@ -46,12 +44,10 @@ def restore(output: Path, bulk: Path | None = None) -> int:
                 break
         document = {"results": list(found.values())}
     elif output.exists():
-        document = json.loads(output.read_text())
+        document = json.loads(output.read_text(encoding="utf-8"))
     else:
-        query = " OR ".join(f'id:"{row["id"]}"' for row in manifest["records"])
-        params = urlencode({"search": query, "limit": len(manifest["records"])})
-        with urlopen(f"{OPENFDA}?{params}", timeout=45) as response:
-            document = json.load(response)
+        with gzip.open(SNAPSHOT, "rt", encoding="utf-8") as snapshot:
+            document = json.load(snapshot)
     verified = verify(document, manifest)
     with atomic_output(output) as partial:
         partial.write_text(
@@ -67,11 +63,11 @@ def main() -> None:
     args = parser.parse_args()
     try:
         count = restore(args.output, args.bulk)
-    except (ValueError, URLError) as error:
+    except (ValueError, OSError, EOFError) as error:
         parser.exit(
             1,
             f"Cannot restore the pinned sample: {error}\n"
-            "Use --bulk with the archived partition if openFDA no longer serves a revision.\n",
+            "Use --bulk with the original archived partition to rebuild the sample.\n",
         )
     print(f"Verified {count} pinned openFDA labels in {args.output}")
 

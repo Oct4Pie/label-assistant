@@ -17,7 +17,7 @@ flowchart LR
 ## Decisions
 
 - Keep each revision in PostgreSQL so newer imports can't break old citations. Import each revision in one transaction. Search uses the highest version per set. Overlapping passages preserve source text.
-- Pin revisions and digests in the [manifest](../data/manifest.json) so a fresh upstream snapshot can't change the benchmark. Bootstrap verifies the API response or bulk archive. Exploratory downloads use a separate cache keyed by date and URL.
+- Bundle the compressed benchmark snapshot so tests and demo builds can restore the same labels without calling openFDA. Bootstrap verifies each revision against the pinned digests. Data provided by the U.S. Food and Drug Administration. [Manifest](../data/manifest.json) · [openFDA dataset](https://open.fda.gov/data/spl/)
 - Use exact cosine over signed hashed bag-of-words vectors. At this scale, a learned model or HNSW adds complexity without a measured gain.
 - Fuse ranks because cosine and keyword scores use different scales. PostgreSQL uses stemming, GIN and length-normalized ranking. OpenSearch adds BM25. Reindex after ingestion and verify the alias before pruning old indices. A database lock serializes publication. Results resolve against current PostgreSQL rows.
 - Select numbered excerpts because a quote can't verify a paraphrase. The offline selector scores word overlap. Invalid model output gets one retry before refusal. Exact quotes can miss the question.
@@ -35,7 +35,7 @@ uv run --locked python -m scripts.evaluate --keyword both --gate
 uv run --locked python -m scripts.mutation_demo
 ```
 
-Reports go to `.local/eval.json` and `.local/eval.md`. Restore missing revisions with `uv run --locked python -m scripts.bootstrap --bulk /path/to/partition.zip`. Run `uv run --locked python -m scripts.sample` for new labels and ingest the output into a separate database and index.
+Reports go to `.local/eval.json` and `.local/eval.md`. You can also restore the pinned sample with `uv run --locked python -m scripts.bootstrap --bulk /path/to/partition.zip` using the original partition listed in the manifest. Run `uv run --locked python -m scripts.sample` for new labels and ingest the output into a separate database and index.
 
 To try the OpenSearch web app, run `LABELQA_KEYWORD=opensearch docker compose --profile opensearch up --build -d --wait app` after indexing. It listens on loopback port 8000. Stop the project with `docker compose --profile opensearch down`.
 

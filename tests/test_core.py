@@ -7,7 +7,7 @@ from labelqa.corpus import parse_label, passages, read_labels
 from labelqa.policy import drug_scope
 from labelqa.search import fuse
 from labelqa.store import Hit
-from scripts.bootstrap import MANIFEST, SAMPLE, verify
+from scripts.bootstrap import MANIFEST, SAMPLE, restore, verify
 from scripts.evaluate import GOLDEN, load_cases
 from scripts.golden import build
 
@@ -65,6 +65,12 @@ def test_sample_digest_detects_changed_revisions():
         verify(document, manifest)
 
 
+def test_restore_from_bundled_snapshot(tmp_path):
+    destination = tmp_path / "sample.json"
+    assert restore(destination) == 12
+    assert destination.read_bytes() == SAMPLE.read_bytes()
+
+
 def test_bulk_restore_keeps_sample_on_failure(tmp_path, monkeypatch):
     from zipfile import ZipFile
 
@@ -119,8 +125,6 @@ def test_hash_collisions_can_have_opposite_signs():
 
 def test_concurrent_restore_is_atomic(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
-
-    from scripts.bootstrap import restore
 
     destination = tmp_path / "sample.json"
     destination.write_bytes(SAMPLE.read_bytes())
